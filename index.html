@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sankey++ Demo</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Sankey++</h1>
+        <p>Paste a Mermaid Sankey diagram or open a local text file to preview it.</p>
+      </header>
+      <form id="editor">
+        <label for="source">Mermaid source</label>
+        <textarea id="source" rows="9" spellcheck="false">sankey-beta
+Incoming,Processing,12
+Incoming,Storage,8
+Processing,Completed,9
+Processing,Review,3</textarea>
+        <div class="controls">
+          <label for="file">Open source file</label>
+          <input id="file" type="file" accept=".mmd,.mermaid,.txt,text/plain">
+          <button type="submit">Render diagram</button>
+        </div>
+      </form>
+      <section aria-labelledby="preview-title">
+        <h2 id="preview-title">Preview</h2>
+        <p id="status" role="status"></p>
+        <img id="preview" alt="Rendered Sankey diagram" hidden>
+      </section>
+    </main>
+    <script type="module" src="/demo/main.js"></script>
+  </body>
+</html>
