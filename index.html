@@ -17,7 +17,9 @@
 Incoming,Processing,12
 Incoming,Storage,8
 Processing,Completed,9
-Processing,Review,3</textarea>
+Processing,Review,3
+Storage,Review,8
+Review,Archived,11</textarea>
         <div class="controls">
           <label for="file">Open source file</label>
           <input id="file" type="file" accept=".mmd,.mermaid,.txt,text/plain">
@@ -28,6 +30,10 @@ Processing,Review,3</textarea>
         <h2 id="preview-title">Preview</h2>
         <p id="status" role="status"></p>
         <img id="preview" alt="Rendered Sankey diagram" hidden>
+        <fieldset id="branches" hidden>
+          <legend>Collapse or expand branches</legend>
+          <div id="branch-controls" class="controls"></div>
+        </fieldset>
       </section>
     </main>
     <script type="module" src="/demo/main.js"></script>

@@ -2,9 +2,8 @@
 
 ## Sankey++
 
-Sankey++ is a browser library for rendering Mermaid Sankey diagrams. This
-starter delegates rendering to Mermaid; it does not add custom layout,
-syntax, or styling features yet.
+Sankey++ is a browser library for rendering and exploring Mermaid Sankey
+diagrams with collapsible branches.
 
 Run the demo with Node.js 24:
 
@@ -17,22 +16,34 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 `.mermaid`, or `.txt` file to render it immediately. Files are read in the
 browser and are not uploaded to a server.
 
+Use a node's **Collapse** button below the preview to hide outgoing links and
+downstream nodes that can't be reached through another open branch. **Expand**
+restores that branch without resetting its nested collapse states. Nodes keep
+their original positions and flow sizes so the diagram doesn't jump.
+
 ### Library API
 
 The demo uses the same browser ES module exported by this project. The
 package is not published to npm.
 
 ```js
-import { renderSankey } from 'sankey-plus';
+import { createSankeyDiagram, renderSankey } from 'sankey-plus';
 
-const svg = await renderSankey(`sankey-beta
+const source = `sankey-beta
 Incoming,Completed,12
-Incoming,Review,3`);
+Incoming,Review,3`;
+const svg = await renderSankey(source); // Static rendering.
+
+const diagram = await createSankeyDiagram(source);
+const view = diagram.view(new Set(['Incoming']));
+// view.svg contains the filtered SVG; view.controls lists visible branches.
 ```
 
 Pass plain Mermaid source beginning with the Sankey header on its own line.
-The function returns an SVG string and rejects invalid input. The demo displays
-the SVG as an image instead of inserting pasted content into the page DOM.
+Both functions reject invalid input. `view()` takes a set of collapsed node
+names (omitting it shows the full diagram). Each entry in `view.controls`
+contains the node's `id` and `collapsed` state. The demo displays the SVG as an
+image instead of inserting pasted content into the page DOM.
 
 ### GitHub Pages
 
