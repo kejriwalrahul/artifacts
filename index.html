@@ -15,47 +15,54 @@
       </a>
     </header>
     <main>
-      <form id="editor">
-        <label for="source">Mermaid source</label>
-        <textarea id="source" rows="9" spellcheck="false">sankey-beta
+      <div class="workspace-tabs" role="tablist" aria-label="Su-Sankey workspace">
+        <button id="editor-tab" type="button" role="tab" aria-selected="true" aria-controls="editor-panel">Editor</button>
+        <button id="diagram-tab" type="button" role="tab" aria-selected="false" aria-controls="diagram-panel" tabindex="-1">Diagram</button>
+      </div>
+      <div class="workspace-content">
+        <p id="status" role="status"></p>
+        <section id="editor-panel" role="tabpanel" aria-labelledby="editor-tab">
+          <form id="editor">
+            <label for="source">Mermaid source</label>
+            <textarea id="source" rows="9" spellcheck="false">sankey-beta
 Incoming,Processing,12
 Incoming,Storage,8
 Processing,Completed,9
 Processing,Review,3
 Storage,Review,8
 Review,Archived,11</textarea>
-        <p class="controls">
-          <label for="collapse-threshold">Auto-collapse above (direct children)</label>
-          <input id="collapse-threshold" type="number" min="-1" max="9007199254740991" step="1" value="8" aria-describedby="collapse-help" required>
-        </p>
-        <p class="controls">
-          <label for="min-flow-to-expand">Min flow to expand (%)</label>
-          <input id="min-flow-to-expand" type="number" min="-1" max="100" step="any" value="-1" aria-describedby="collapse-help" required>
-        </p>
-        <p id="collapse-help">Flow is measured against total outgoing flow from all root nodes. Enter -1 to disable either check.</p>
-        <div class="controls">
-          <label for="file">Open source file</label>
-          <input id="file" type="file" accept=".mmd,.mermaid,.txt,text/plain">
-          <button type="submit">Render diagram</button>
-        </div>
-      </form>
-      <section aria-labelledby="preview-title">
-        <h2 id="preview-title">Preview</h2>
-        <p id="status" role="status"></p>
-        <p id="preview-hint" hidden>Click a branch to collapse or expand it. Collapsed branches show short ribbons for hidden flows. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
-        <div id="zoom-controls" class="controls" role="group" aria-label="Diagram zoom" hidden>
-          <button id="zoom-out" type="button" aria-label="Zoom out" aria-controls="diagram-viewport">−</button>
-          <button id="zoom-reset" type="button" aria-label="Reset zoom" aria-controls="diagram-viewport">100%</button>
-          <button id="zoom-in" type="button" aria-label="Zoom in" aria-controls="diagram-viewport">+</button>
-          <span>Pinch inside the preview to zoom.</span>
-        </div>
-        <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
-          <div id="diagram">
-            <img id="preview" alt="Rendered Sankey diagram">
-            <div id="branch-controls" role="group" aria-label="Sankey nodes"></div>
+            <p class="controls">
+              <label for="collapse-threshold">Auto-collapse above (direct children)</label>
+              <input id="collapse-threshold" type="number" min="-1" max="9007199254740991" step="1" value="8" aria-describedby="collapse-help" required>
+            </p>
+            <p class="controls">
+              <label for="min-flow-to-expand">Min flow to expand (%)</label>
+              <input id="min-flow-to-expand" type="number" min="-1" max="100" step="any" value="-1" aria-describedby="collapse-help" required>
+            </p>
+            <p id="collapse-help">Flow is measured against total outgoing flow from all root nodes. Enter -1 to disable either check.</p>
+            <div class="controls">
+              <label for="file">Open source file</label>
+              <input id="file" type="file" accept=".mmd,.mermaid,.txt,text/plain">
+              <button type="submit">Render diagram</button>
+            </div>
+          </form>
+        </section>
+        <section id="diagram-panel" role="tabpanel" aria-labelledby="diagram-tab" tabindex="0" hidden>
+          <p id="preview-hint" hidden>Click a branch to collapse or expand it. Collapsed branches show short ribbons for hidden flows. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
+          <div id="zoom-controls" class="controls" role="group" aria-label="Diagram zoom" hidden>
+            <button id="zoom-out" type="button" aria-label="Zoom out" aria-controls="diagram-viewport">−</button>
+            <button id="zoom-reset" type="button" aria-label="Reset zoom" aria-controls="diagram-viewport">100%</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in" aria-controls="diagram-viewport">+</button>
+            <span>Pinch inside the preview to zoom.</span>
           </div>
-        </div>
-      </section>
+          <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
+            <div id="diagram">
+              <img id="preview" alt="Rendered Sankey diagram">
+              <div id="branch-controls" role="group" aria-label="Sankey nodes"></div>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
     <script type="module" src="/demo/main.js"></script>
   </body>

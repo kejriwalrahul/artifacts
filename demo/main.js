@@ -2,6 +2,9 @@ import { createSankeyDiagram } from 'su-sankey';
 import './style.css';
 
 const editor = document.querySelector('#editor');
+const tabs = [...document.querySelectorAll('.workspace-tabs [role="tab"]')];
+const [, diagramTab] = tabs;
+const diagramPanel = document.querySelector('#diagram-panel');
 const source = document.querySelector('#source');
 const collapseThreshold = document.querySelector('#collapse-threshold');
 const minFlowToExpand = document.querySelector('#min-flow-to-expand');
@@ -20,6 +23,7 @@ const zoomIn = document.querySelector('#zoom-in');
 let previewUrl;
 let requestId = 0;
 let current;
+let pendingDiagram;
 let zoom = 1;
 let pinch;
 let suppressTouchActivation = false;
@@ -267,7 +271,7 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
 }
 
 function redrawForSize() {
-  if (!current || viewport.hidden) return;
+  if (!current || diagramPanel.hidden || viewport.hidden) return;
   const size = measureViewport();
   if (size.width === current.size.width && size.height === current.size.height) return;
   const anchor = scrollAnchor ?? readScrollAnchor();
@@ -315,6 +319,7 @@ window.addEventListener('resize', scheduleResize);
 screen.orientation?.addEventListener('change', scheduleResize);
 
 function clearPreview() {
+  pendingDiagram = undefined;
   current = undefined;
   zoom = 1;
   pinch = undefined;
@@ -333,7 +338,49 @@ function clearPreview() {
   }
 }
 
-async function updatePreview(readFile) {
+function showPendingDiagram() {
+  if (diagramPanel.hidden || !pendingDiagram) return;
+  const diagram = pendingDiagram;
+  pendingDiagram = undefined;
+  try {
+    showView(diagram, diagram.initialCollapsed());
+    status.textContent = 'Diagram rendered.';
+  } catch (error) {
+    clearPreview();
+    status.textContent = `Could not preview diagram: ${error.message}`;
+  }
+}
+
+function selectTab(tab, { focus = false } = {}) {
+  for (const item of tabs) {
+    const selected = item === tab;
+    item.setAttribute('aria-selected', String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+  }
+  if (focus) tab.focus();
+  if (tab === diagramTab) {
+    if (pendingDiagram) showPendingDiagram();
+    else redrawForSize();
+  }
+}
+
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', (event) => {
+    const next = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[next], { focus: true });
+  });
+}
+
+async function updatePreview({ readFile, openDiagram = false } = {}) {
   if (!collapseSettings.every((field) => field.reportValidity())) return;
   const threshold = collapseThreshold.valueAsNumber;
   const minFlow = minFlowToExpand.valueAsNumber;
@@ -357,8 +404,10 @@ async function updatePreview(readFile) {
     });
     if (id !== requestId) return;
 
-    showView(diagram, diagram.initialCollapsed());
-    status.textContent = 'Diagram rendered.';
+    pendingDiagram = diagram;
+    status.textContent = '';
+    if (openDiagram && diagramPanel.hidden) selectTab(diagramTab, { focus: true });
+    else showPendingDiagram();
   } catch (error) {
     if (id !== requestId) return;
     status.textContent = `Could not preview diagram: ${error.message}`;
@@ -375,14 +424,14 @@ minFlowToExpand.addEventListener('input', () => {
 editor.addEventListener('submit', (event) => {
   event.preventDefault();
   saveDraft();
-  updatePreview();
+  updatePreview({ openDiagram: true });
 });
 
 fileInput.addEventListener('change', () => {
   const [file] = fileInput.files;
   if (!file) return;
   fileInput.value = '';
-  updatePreview(() => file.text());
+  updatePreview({ readFile: () => file.text(), openDiagram: true });
 });
 
 restoreDraft();

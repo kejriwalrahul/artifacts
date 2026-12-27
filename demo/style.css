@@ -84,17 +84,63 @@ main {
   }
 }
 
-form,
-section {
-  margin-block: 1rem;
-  padding: 1rem;
+.workspace-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
   border: 1px solid #d0d7de;
-  border-radius: 0.5rem;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: #eaeef2;
+}
+
+.workspace-tabs button {
+  flex: 1;
+  min-height: 2.75rem;
+  border-color: transparent;
+  background: transparent;
+  color: #424a53;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.workspace-tabs button:hover {
+  background: #f6f8fa;
+}
+
+.workspace-tabs button[aria-selected="true"] {
+  border-color: #d0d7de;
+  background: #fff;
+  color: #0550ae;
+  box-shadow: inset 0 -2px #0969da;
+}
+
+.workspace-tabs button:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: -2px;
+}
+
+.workspace-content {
+  padding: clamp(0.75rem, 3vw, 1.25rem);
+  border: 1px solid #d0d7de;
+  border-top: 0;
+  border-radius: 0 0 0.5rem 0.5rem;
   background: #fff;
 }
 
-h2 {
-  margin: 0;
+#editor input {
+  max-width: 100%;
+  font: inherit;
+}
+
+#editor input[type="number"] {
+  width: 7rem;
+}
+
+@media (max-width: 32rem) {
+  #editor input[type="file"],
+  #editor button[type="submit"] {
+    width: 100%;
+  }
 }
 
 textarea {
@@ -123,7 +169,16 @@ button {
 }
 
 #status {
+  margin: 0 0 0.75rem;
   white-space: pre-wrap;
+}
+
+#status:empty {
+  margin: 0;
+}
+
+#preview-hint {
+  margin: 0 0 0.75rem;
 }
 
 #zoom-controls {

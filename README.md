@@ -12,9 +12,11 @@ npm ci
 npm run dev
 ```
 
-Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
-`.mermaid`, or `.txt` file to render it immediately. Files are read in the
-browser and are not uploaded to a server.
+Use the **Editor** tab to paste Mermaid source and set the collapse options.
+Select **Render diagram**, or choose a local `.mmd`, `.mermaid`, or `.txt` file,
+to open the result in the **Diagram** tab. Switch back to the editor without
+losing your place in the diagram. Files are read in the browser and are not
+uploaded to a server.
 
 The demo saves the editor contents and both auto-collapse settings in this
 browser and restores them on refresh. **Auto-collapse above** defaults to 8:
