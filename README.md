@@ -24,6 +24,11 @@ when more nodes are stacked in a column, and keep a minimum width per column
 on narrow screens; scroll inside the preview to see the rest rather than
 shrinking the nodes and labels.
 
+Pinch with two fingers inside the preview to zoom around your fingers, or use
+the **−** and **+** buttons. Select the percentage to reset zoom to 100%.
+Use one finger to scroll. Zoom is kept when the diagram redraws and resets
+when you render a new source.
+
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to hide its outgoing links and downstream nodes that no other open
 branch reaches. Activate it again to expand it without resetting nested

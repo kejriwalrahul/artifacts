@@ -10,10 +10,19 @@ const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
 const hint = document.querySelector('#preview-hint');
 const branchControls = document.querySelector('#branch-controls');
+const zoomControls = document.querySelector('#zoom-controls');
+const zoomOut = document.querySelector('#zoom-out');
+const zoomReset = document.querySelector('#zoom-reset');
+const zoomIn = document.querySelector('#zoom-in');
 
 let previewUrl;
 let requestId = 0;
 let current;
+let zoom = 1;
+let pinch;
+let suppressTouchActivation = false;
+const minZoom = 0.5;
+const maxZoom = 4;
 const sourceKey = 'artifacts:sankey-plus:source';
 
 function measureViewport() {
@@ -43,19 +52,97 @@ function restoreSource() {
   }
 }
 
+function updateZoom() {
+  frame.style.width = `${current.width * zoom}px`;
+  const percent = Math.round(zoom * 100);
+  zoomReset.textContent = `${percent}%`;
+  zoomReset.setAttribute('aria-label', `Reset zoom (currently ${percent}%)`);
+  zoomOut.disabled = zoom === minZoom;
+  zoomIn.disabled = zoom === maxZoom;
+}
+
+function zoomAnchor(x, y) {
+  const rect = frame.getBoundingClientRect();
+  return { x: (x - rect.left) / rect.width, y: (y - rect.top) / rect.height };
+}
+
+function zoomAt(scale, x, y, anchor = zoomAnchor(x, y)) {
+  zoom = Math.min(maxZoom, Math.max(minZoom, scale));
+  updateZoom();
+  const rect = frame.getBoundingClientRect();
+  viewport.scrollBy(rect.left + rect.width * anchor.x - x, rect.top + rect.height * anchor.y - y);
+  rememberScroll();
+}
+
+function zoomFromCenter(scale) {
+  const rect = viewport.getBoundingClientRect();
+  zoomAt(scale, rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2);
+}
+
+zoomOut.addEventListener('click', () => zoomFromCenter(zoom - 0.25));
+zoomReset.addEventListener('click', () => zoomFromCenter(1));
+zoomIn.addEventListener('click', () => zoomFromCenter(zoom + 0.25));
+
+function pinchTouches(event) {
+  // Touches may start on different node buttons, so targetTouches is not enough.
+  return Array.from(event.touches).filter((touch) => viewport.contains(touch.target));
+}
+
+function pinchGeometry([first, second]) {
+  return {
+    x: (first.clientX + second.clientX) / 2,
+    y: (first.clientY + second.clientY) / 2,
+    distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
+  };
+}
+
+viewport.addEventListener('touchstart', (event) => {
+  const touches = pinchTouches(event);
+  suppressTouchActivation = touches.length > 1;
+  pinch = undefined;
+  if (!suppressTouchActivation) return;
+  if (event.cancelable) event.preventDefault();
+  if (touches.length !== 2 || !current) return;
+  const { x, y, distance } = pinchGeometry(touches);
+  pinch = { distance: Math.max(1, distance), zoom, anchor: zoomAnchor(x, y) };
+}, { passive: false });
+
+viewport.addEventListener('touchmove', (event) => {
+  if (!suppressTouchActivation) return;
+  if (event.cancelable) event.preventDefault();
+  const touches = pinchTouches(event);
+  if (!pinch || touches.length !== 2) return;
+  const { x, y, distance } = pinchGeometry(touches);
+  zoomAt(pinch.zoom * distance / pinch.distance, x, y, pinch.anchor);
+}, { passive: false });
+
+viewport.addEventListener('touchend', (event) => {
+  pinch = undefined;
+  if (suppressTouchActivation && event.cancelable) event.preventDefault();
+}, { passive: false });
+viewport.addEventListener('touchcancel', () => { pinch = undefined; });
+viewport.addEventListener('click', (event) => {
+  if (suppressTouchActivation && (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, { capture: true });
+
 function showView(diagram, collapsed = new Set(), activeId, focusId, { keepScroll = false } = {}) {
   viewport.hidden = false;
+  zoomControls.hidden = false;
   viewport.classList.toggle('is-focused', focusId !== undefined);
   const size = measureViewport();
   const { svg, width, aspectRatio, controls } = focusId === undefined
     ? diagram.view(collapsed, size) : diagram.focus(focusId, size);
-  current = { diagram, collapsed, focusId, size };
+  current = { diagram, collapsed, focusId, size, width };
+  pinch = undefined;
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
-  frame.style.width = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
+  updateZoom();
 
   function redraw(nextCollapsed, nextActive, nextFocus) {
     try {
@@ -113,7 +200,8 @@ function showView(diagram, collapsed = new Set(), activeId, focusId, { keepScrol
     let held = false;
     button.addEventListener('pointerup', (event) => {
       if (press?.pointerId !== event.pointerId) return;
-      held = event.timeStamp - press.start >= 500;
+      held = !(event.pointerType === 'touch' && suppressTouchActivation)
+        && event.timeStamp - press.start >= 500;
       press = undefined;
       if (held) redraw(collapsed, id, id);
     });
@@ -199,10 +287,13 @@ screen.orientation?.addEventListener('change', scheduleResize);
 
 function clearPreview() {
   current = undefined;
+  zoom = 1;
+  pinch = undefined;
   scrollAnchor = undefined;
   anchoredClient = undefined;
   viewport.scrollTo(0, 0);
   viewport.hidden = true;
+  zoomControls.hidden = true;
   viewport.classList.remove('is-focused');
   hint.hidden = true;
   preview.removeAttribute('src');

@@ -37,7 +37,7 @@ textarea {
   font: 1rem/1.5 monospace;
 }
 
-.controls {
+.controls:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -57,9 +57,14 @@ button {
   white-space: pre-wrap;
 }
 
+#zoom-controls {
+  margin-bottom: 0.75rem;
+}
+
 #diagram-viewport {
   max-height: 70vh;
   overflow: auto;
+  touch-action: pan-x pan-y;
   /* Reserve scrollbar space so overflow does not change the measured width. */
   scrollbar-gutter: stable;
 }
