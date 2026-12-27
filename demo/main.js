@@ -48,7 +48,7 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
     try {
       showView(diagram, nextCollapsed, nextActive, nextFocus);
       status.textContent = nextFocus === undefined
-        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Select the × on this node to reset. Short ribbons show omitted inflows and outflows.`;
+        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Select the × below this node to reset. Short ribbons show omitted inflows and outflows.`;
     } catch (error) {
       status.textContent = `Could not redraw diagram: ${error.message}`;
     }

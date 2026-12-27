@@ -63,7 +63,7 @@ button {
 }
 
 #diagram-viewport.is-focused {
-  padding: 1rem;
+  padding: 1rem 1rem 2.5rem;
 }
 
 #diagram {
@@ -105,9 +105,9 @@ button {
 
 .focus-reset-icon {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  top: calc(100% + 0.375rem);
+  left: 100%;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
   width: 1.5rem;
