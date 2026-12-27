@@ -1,13 +1,14 @@
 import sankey from '@mermaid-js/diagram-sankey';
 import { createMermaid } from 'mermaid';
 import { createVisibility } from './visibility.js';
+import { optimizeNodeOrder } from './node-order.js';
 
 const mermaid = createMermaid();
 mermaid.initialize({
   startOnLoad: false,
   securityLevel: 'strict',
   suppressErrorRendering: true,
-  sankey: { nodeWidth: 32 },
+  sankey: { nodeWidth: 32, nodePadding: 36 },
 });
 
 let renderId = 0;
@@ -69,20 +70,32 @@ function layoutView(model, context, { visibility, collapsed, full, minRowHeight 
     full ? Math.ceil(full.height * rows / full.rows) : layout.height,
   );
   const width = full ? Math.ceil(full.width * Math.min(columns / full.columns, 1)) : layout.width;
-  if (full || height !== layout.height) {
-    layout = sankey.layout(visibleModel, {
-      ...context,
-      config: {
-        ...context.config,
-        sankey: {
-          ...context.config.sankey,
-          width,
-          height,
-          ...(full && { nodeColors: full.nodeColors }),
-        },
+  const layoutContext = {
+    ...context,
+    config: {
+      ...context.config,
+      sankey: {
+        ...context.config.sankey,
+        width,
+        height,
+        ...(full && { nodeColors: full.nodeColors }),
       },
-    });
+    },
+  };
+  if (full || height !== layout.height) {
+    layout = sankey.layout(visibleModel, layoutContext);
   }
+  const orderedContext = full ? layoutContext : {
+    ...layoutContext,
+    config: {
+      ...layoutContext.config,
+      sankey: {
+        ...layoutContext.config.sankey,
+        nodeColors: Object.fromEntries(layout.nodes.map(({ id, fill }) => [id, fill])),
+      },
+    },
+  };
+  layout = optimizeNodeOrder(visibleModel, layout, (ordered) => sankey.layout(ordered, orderedContext));
 
   if (!collapsed?.size) return layout;
   // A collapsed root can have no visible links and would otherwise draw at zero height.

@@ -103,7 +103,7 @@ async function updatePreview(readFile) {
       }
       status.textContent = 'Rendering...';
     }
-    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 64 });
+    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 96 });
     if (id !== requestId) return;
 
     showView(diagram);

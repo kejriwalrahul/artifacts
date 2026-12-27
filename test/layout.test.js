@@ -1,6 +1,49 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSankeyDiagram } from '../src/sankey-plus.js';
+import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
+
+test('widely stacked rows have at least 36 SVG units between nodes', async () => {
+  const rows = Array.from({ length: 12 }, (_, i) => `Root,Leaf ${i},1`);
+  const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 96 });
+  const leaves = [...diagram.view().svg.matchAll(
+    /data-id="node:Leaf \d+"[^>]*transform="translate\([^,]+,([^)]+)\)"><rect width="[^"]+" height="([^"]+)"/g,
+  )].map(([, y, height]) => ({ y: Number(y), height: Number(height) }))
+    .sort((a, b) => a.y - b.y);
+  assert.equal(leaves.length, 12);
+  for (let i = 1; i < leaves.length; i++) {
+    assert.ok(leaves[i].y - leaves[i - 1].y - leaves[i - 1].height >= 36);
+  }
+});
+
+test('automatic ordering reduces crossings in the rendered link paths', async () => {
+  const source = `sankey
+A,E,2
+A,G,5
+B,F,2
+B,G,1
+B,H,3
+C,G,6
+D,E,2
+D,F,6
+D,G,6
+E,K,1
+F,I,2
+G,I,2
+H,K,1
+H,L,4`;
+  function crossings(svg) {
+    const paths = [...svg.matchAll(/<path d="M([^,]+),([^C]+)C[^"]+ ([^, ]+),([^"]+)"/g)]
+      .map((match) => match.slice(1).map(Number));
+    assert.equal(paths.length, 14);
+    return paths.reduce((count, [x, y, endX, endY], i) =>
+      count + paths.slice(0, i).filter(([a, b, c, d]) =>
+        x === a && endX === c && (y - b) * (endY - d) < 0).length, 0);
+  }
+  const baseline = await renderSankey(source);
+  const optimized = (await createSankeyDiagram(source)).view().svg;
+  assert.equal(crossings(baseline), 6);
+  assert.ok(crossings(optimized) < crossings(baseline));
+});
 
 test('redraw fits the remaining rows and columns without hiding shared flows', async () => {
   const rows = Array.from({ length: 18 }, (_, i) =>
