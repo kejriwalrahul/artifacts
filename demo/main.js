@@ -6,6 +6,7 @@ const source = document.querySelector('#source');
 const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
+const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
 const hint = document.querySelector('#preview-hint');
 const branchControls = document.querySelector('#branch-controls');
@@ -13,15 +14,34 @@ const branchControls = document.querySelector('#branch-controls');
 let previewUrl;
 let requestId = 0;
 const collapsed = new Set();
+const sourceKey = 'artifacts:sankey-plus:source';
+
+function saveSource() {
+  try {
+    localStorage.setItem(sourceKey, source.value);
+  } catch (error) {
+    console.warn('Could not save the Sankey++ draft in local storage.', error);
+  }
+}
+
+function restoreSource() {
+  try {
+    const saved = localStorage.getItem(sourceKey);
+    if (saved !== null) source.value = saved;
+  } catch (error) {
+    console.warn('Could not restore the Sankey++ draft from local storage.', error);
+  }
+}
 
 function showView(diagram, focusedId) {
-  const { svg, aspectRatio, controls } = diagram.view(collapsed);
+  const { svg, width, aspectRatio, controls } = diagram.view(collapsed);
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
+  frame.style.minWidth = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
-  frame.hidden = false;
+  viewport.hidden = false;
 
   let focusTarget;
   branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, bounds }) => {
@@ -48,7 +68,8 @@ function showView(diagram, focusedId) {
 }
 
 function clearPreview() {
-  frame.hidden = true;
+  viewport.scrollTo(0, 0);
+  viewport.hidden = true;
   hint.hidden = true;
   preview.removeAttribute('src');
   branchControls.replaceChildren();
@@ -59,17 +80,23 @@ function clearPreview() {
   }
 }
 
-async function updatePreview(readSource, pendingMessage) {
+async function updatePreview(readFile) {
   const id = ++requestId;
+  const previousSource = source.value;
   clearPreview();
-  status.textContent = pendingMessage;
+  status.textContent = readFile ? 'Reading file...' : 'Rendering...';
 
   try {
-    const definition = await readSource();
-    if (id !== requestId) return;
-    source.value = definition;
-    status.textContent = 'Rendering...';
-    const diagram = await createSankeyDiagram(definition);
+    if (readFile) {
+      const contents = await readFile();
+      if (id !== requestId) return;
+      if (source.value === previousSource) {
+        source.value = contents;
+        saveSource();
+      }
+      status.textContent = 'Rendering...';
+    }
+    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 64 });
     if (id !== requestId) return;
 
     showView(diagram);
@@ -80,20 +107,20 @@ async function updatePreview(readSource, pendingMessage) {
   }
 }
 
-function renderEditor() {
-  return updatePreview(() => source.value, 'Rendering...');
-}
+source.addEventListener('input', saveSource);
 
 editor.addEventListener('submit', (event) => {
   event.preventDefault();
-  renderEditor();
+  saveSource();
+  updatePreview();
 });
 
 fileInput.addEventListener('change', () => {
   const [file] = fileInput.files;
   if (!file) return;
   fileInput.value = '';
-  updatePreview(() => file.text(), 'Reading file...');
+  updatePreview(() => file.text());
 });
 
-renderEditor();
+restoreSource();
+updatePreview();

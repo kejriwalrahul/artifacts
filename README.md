@@ -16,6 +16,12 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 `.mermaid`, or `.txt` file to render it immediately. Files are read in the
 browser and are not uploaded to a server.
 
+The demo saves the latest editor contents in this browser and restores them
+on refresh, even if the draft has not been rendered. Diagrams grow taller
+when more nodes are stacked in a column. Scroll inside the preview to see
+the full diagram; on narrow screens you can also scroll horizontally rather
+than shrinking the nodes and labels.
+
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to hide its outgoing links and downstream nodes that no other open
 branch reaches. Activate it again to expand it without resetting nested
@@ -44,8 +50,11 @@ Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
 names (omitting it shows the full diagram). Each entry in `view.controls`
 contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
-SVG view box. The demo uses `view.aspectRatio` and those bounds to position
-native controls over the nodes while keeping the SVG in an image.
+SVG view box. The demo uses `view.width`, `view.aspectRatio`, and those bounds
+to size the image and position native controls over the nodes.
+To give tall diagrams more room, pass `{ minRowHeight: 64 }` as the second
+argument to `createSankeyDiagram()`, as the demo does. This sets a minimum
+layout height per row in the most densely stacked column.
 
 ### GitHub Pages
 
