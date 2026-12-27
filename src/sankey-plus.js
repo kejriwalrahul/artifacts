@@ -6,6 +6,7 @@ mermaid.initialize({
   startOnLoad: false,
   securityLevel: 'strict',
   suppressErrorRendering: true,
+  sankey: { nodeWidth: 32 },
 });
 
 let renderId = 0;
@@ -35,7 +36,8 @@ export async function renderSankey(source) {
  * Prepare a Sankey diagram once for repeated collapse/expand in a browser.
  * @param {string} source
  * @returns {Promise<{ view(collapsed?: ReadonlySet<string>): {
- *   svg: string, controls: { id: string, collapsed: boolean }[]
+ *   svg: string, aspectRatio: number, controls: { id: string, collapsed: boolean,
+ *     bounds: { left: number, top: number, width: number, height: number } }[]
  * } }>}
  */
 export async function createSankeyDiagram(source) {
@@ -50,16 +52,50 @@ export async function createSankeyDiagram(source) {
     throw new Error('Mermaid did not return a valid SVG diagram.');
   }
   const serializer = new XMLSerializer();
+  const [x, y, width, height] = root.getAttribute('viewBox')?.trim().split(/\s+/).map(Number) ?? [];
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+    throw new Error('Mermaid did not return valid diagram bounds.');
+  }
+  const aspectRatio = width / height;
+  const ids = new Map(parse.model.nodes.map(({ id, ast }) => [ast, id]));
+  const bounds = new Map();
+  // SVG coordinates keep the controls aligned with Mermaid's layout as the image scales.
+  for (const node of root.querySelectorAll('g.nodes > g[data-id]')) {
+    const rect = node.querySelector('rect');
+    const translation = /^translate\(([^,\s]+)[,\s]+([^,\s]+)\)$/.exec(node.getAttribute('transform'));
+    const left = Number(translation?.[1]);
+    const top = Number(translation?.[2]);
+    const nodeWidth = Number(rect?.getAttribute('width') ?? NaN);
+    const nodeHeight = Number(rect?.getAttribute('height') ?? NaN);
+    if (![left, top, nodeWidth, nodeHeight].every(Number.isFinite)) {
+      throw new Error('Mermaid did not return valid node bounds.');
+    }
+    bounds.set(ids.get(node.getAttribute('data-id')), {
+      left: (left - x) / width,
+      top: (top - y) / height,
+      width: nodeWidth / width,
+      height: nodeHeight / height,
+    });
+  }
+  for (const { id } of visibility(new Set()).controls) {
+    if (!bounds.has(id)) throw new Error(`Mermaid did not render the node "${id}".`);
+  }
 
   return {
     view(collapsed = new Set()) {
       const { nodeIds, linkIds, controls } = visibility(collapsed);
-      if (collapsed.size === 0) return { svg, controls };
-
-      const filtered = root.cloneNode(true);
-      removeHidden(filtered, 'g.nodes > g[data-id], g.node-labels > text[data-id]', nodeIds);
-      removeHidden(filtered, 'g.links > g[data-id]', linkIds);
-      return { svg: serializer.serializeToString(filtered), controls };
+      let visibleSvg = svg;
+      if (collapsed.size > 0) {
+        const filtered = root.cloneNode(true);
+        removeHidden(filtered, 'g.nodes > g[data-id], g.node-labels > text[data-id]', nodeIds);
+        removeHidden(filtered, 'g.links > g[data-id]', linkIds);
+        visibleSvg = serializer.serializeToString(filtered);
+      }
+      return {
+        svg: visibleSvg,
+        aspectRatio,
+        controls: controls.map((control) => ({ ...control, bounds: { ...bounds.get(control.id) } })),
+      };
     },
   };
 }

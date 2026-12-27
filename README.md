@@ -16,10 +16,11 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 `.mermaid`, or `.txt` file to render it immediately. Files are read in the
 browser and are not uploaded to a server.
 
-Use a node's **Collapse** button below the preview to hide outgoing links and
-downstream nodes that can't be reached through another open branch. **Expand**
-restores that branch without resetting its nested collapse states. Nodes keep
-their original positions and flow sizes so the diagram doesn't jump.
+Click a node with outgoing links (or focus it with Tab and press Enter or
+Space) to hide its outgoing links and downstream nodes that no other open
+branch reaches. Activate it again to expand it without resetting nested
+collapse states. A dashed outline marks collapsed nodes. Nodes keep their
+positions and flow sizes as you toggle them.
 
 ### Library API
 
@@ -42,8 +43,9 @@ const view = diagram.view(new Set(['Incoming']));
 Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
 names (omitting it shows the full diagram). Each entry in `view.controls`
-contains the node's `id` and `collapsed` state. The demo displays the SVG as an
-image instead of inserting pasted content into the page DOM.
+contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
+SVG view box. The demo uses `view.aspectRatio` and those bounds to position
+native controls over the nodes while keeping the SVG in an image.
 
 ### GitHub Pages
 

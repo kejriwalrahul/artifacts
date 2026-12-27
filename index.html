@@ -29,11 +29,11 @@ Review,Archived,11</textarea>
       <section aria-labelledby="preview-title">
         <h2 id="preview-title">Preview</h2>
         <p id="status" role="status"></p>
-        <img id="preview" alt="Rendered Sankey diagram" hidden>
-        <fieldset id="branches" hidden>
-          <legend>Collapse or expand branches</legend>
-          <div id="branch-controls" class="controls"></div>
-        </fieldset>
+        <p id="preview-hint" hidden>Click a branch node to collapse or expand its downstream flow. A dashed outline marks a collapsed node.</p>
+        <div id="diagram" hidden>
+          <img id="preview" alt="Rendered Sankey diagram">
+          <div id="branch-controls" role="group" aria-label="Sankey branch nodes"></div>
+        </div>
       </section>
     </main>
     <script type="module" src="/demo/main.js"></script>

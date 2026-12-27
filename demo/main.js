@@ -6,7 +6,8 @@ const source = document.querySelector('#source');
 const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
-const branches = document.querySelector('#branches');
+const frame = document.querySelector('#diagram');
+const hint = document.querySelector('#preview-hint');
 const branchControls = document.querySelector('#branch-controls');
 
 let previewUrl;
@@ -14,20 +15,26 @@ let requestId = 0;
 const collapsed = new Set();
 
 function showView(diagram, focusedId) {
-  const { svg, controls } = diagram.view(collapsed);
+  const { svg, aspectRatio, controls } = diagram.view(collapsed);
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
-  preview.hidden = false;
+  frame.style.aspectRatio = String(aspectRatio);
+  frame.hidden = false;
 
   let focusTarget;
-  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed }) => {
+  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, bounds }) => {
     const button = document.createElement('button');
     button.type = 'button';
+    for (const [property, value] of Object.entries(bounds)) {
+      button.style[property] = `${value * 100}%`;
+    }
     button.setAttribute('aria-controls', preview.id);
     button.setAttribute('aria-expanded', String(!isCollapsed));
-    button.textContent = `${isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
+    const label = `${isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
+    button.setAttribute('aria-label', label);
+    button.title = label;
     button.addEventListener('click', () => {
       if (isCollapsed) collapsed.delete(id);
       else collapsed.add(id);
@@ -36,14 +43,14 @@ function showView(diagram, focusedId) {
     if (id === focusedId) focusTarget = button;
     return button;
   }));
-  branches.hidden = controls.length === 0;
+  hint.hidden = controls.length === 0;
   focusTarget?.focus({ preventScroll: true });
 }
 
 function clearPreview() {
-  preview.hidden = true;
+  frame.hidden = true;
+  hint.hidden = true;
   preview.removeAttribute('src');
-  branches.hidden = true;
   branchControls.replaceChildren();
   collapsed.clear();
   if (previewUrl) {
