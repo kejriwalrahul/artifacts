@@ -3,6 +3,7 @@ import './style.css';
 
 const editor = document.querySelector('#editor');
 const source = document.querySelector('#source');
+const collapseThreshold = document.querySelector('#collapse-threshold');
 const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
@@ -24,6 +25,7 @@ let suppressTouchActivation = false;
 const minZoom = 0.5;
 const maxZoom = 4;
 const sourceKey = 'artifacts:sankey-plus:source';
+const collapseThresholdKey = 'artifacts:sankey-plus:collapse-threshold';
 
 function measureViewport() {
   const style = getComputedStyle(viewport);
@@ -35,18 +37,29 @@ function measureViewport() {
   };
 }
 
-function saveSource() {
+function saveDraft() {
   try {
     localStorage.setItem(sourceKey, source.value);
+    if (collapseThreshold.validity.valid) {
+      localStorage.setItem(collapseThresholdKey, collapseThreshold.value);
+    }
   } catch (error) {
     console.warn('Could not save the Sankey++ draft in local storage.', error);
   }
 }
 
-function restoreSource() {
+function restoreDraft() {
   try {
     const saved = localStorage.getItem(sourceKey);
     if (saved !== null) source.value = saved;
+    const savedThreshold = localStorage.getItem(collapseThresholdKey);
+    if (savedThreshold !== null) {
+      collapseThreshold.value = savedThreshold;
+      if (!collapseThreshold.validity.valid) {
+        console.warn('Ignoring an invalid saved Sankey++ collapse threshold.');
+        collapseThreshold.value = collapseThreshold.defaultValue;
+      }
+    }
   } catch (error) {
     console.warn('Could not restore the Sankey++ draft from local storage.', error);
   }
@@ -305,6 +318,8 @@ function clearPreview() {
 }
 
 async function updatePreview(readFile) {
+  if (!collapseThreshold.reportValidity()) return;
+  const threshold = collapseThreshold.valueAsNumber;
   const id = ++requestId;
   const previousSource = source.value;
   clearPreview();
@@ -316,11 +331,13 @@ async function updatePreview(readFile) {
       if (id !== requestId) return;
       if (source.value === previousSource) {
         source.value = contents;
-        saveSource();
+        saveDraft();
       }
       status.textContent = 'Rendering...';
     }
-    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 96, minColumnWidth: 160 });
+    const diagram = await createSankeyDiagram(source.value, {
+      minRowHeight: 96, minColumnWidth: 160, collapseThreshold: threshold,
+    });
     if (id !== requestId) return;
 
     showView(diagram, diagram.initialCollapsed());
@@ -331,11 +348,12 @@ async function updatePreview(readFile) {
   }
 }
 
-source.addEventListener('input', saveSource);
+source.addEventListener('input', saveDraft);
+collapseThreshold.addEventListener('input', saveDraft);
 
 editor.addEventListener('submit', (event) => {
   event.preventDefault();
-  saveSource();
+  saveDraft();
   updatePreview();
 });
 
@@ -346,5 +364,5 @@ fileInput.addEventListener('change', () => {
   updatePreview(() => file.text());
 });
 
-restoreSource();
+restoreDraft();
 updatePreview();

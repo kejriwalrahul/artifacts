@@ -141,25 +141,38 @@ test('a collapsed root has outgoing stubs and an expand target', async () => {
   assert.ok(reopened.controls.find(({ id }) => id === 'Branch').collapsed);
 });
 
-test('only branches with more than five distinct direct children start collapsed', async () => {
+test('only branches with more than eight distinct direct children start collapsed by default', async () => {
   const diagram = await createSankeyDiagram([
-    'sankey', 'Five,F0,1',
-    ...Array.from({ length: 5 }, (_, i) => `Five,F${i},1`),
-    ...Array.from({ length: 6 }, (_, i) => `Six,S${i},1\nS0,T${i},1`),
+    'sankey', 'Eight,E0,1',
+    ...Array.from({ length: 8 }, (_, i) => `Eight,E${i},1`),
+    ...Array.from({ length: 9 }, (_, i) => `Nine,N${i},1\nN0,T${i},1`),
   ].join('\n'));
   const collapsed = diagram.initialCollapsed();
-  assert.deepEqual(collapsed, new Set(['Six', 'S0']));
+  assert.deepEqual(collapsed, new Set(['Nine', 'N0']));
   const initial = diagram.view();
-  assert.equal(initial.controls.find(({ id }) => id === 'Five').collapsed, false);
-  assert.equal(initial.controls.find(({ id }) => id === 'Six').collapsed, true);
-  assert.doesNotMatch(initial.svg, /data-id="node:S\d/);
-  assertStub(initial.svg, 'Six', 'S0');
+  assert.equal(initial.controls.find(({ id }) => id === 'Eight').collapsed, false);
+  assert.equal(initial.controls.find(({ id }) => id === 'Nine').collapsed, true);
+  assert.doesNotMatch(initial.svg, /data-id="node:N\d/);
+  assertStub(initial.svg, 'Nine', 'N0');
 
-  collapsed.delete('Six');
+  collapsed.delete('Nine');
   const reopened = diagram.view(collapsed);
-  assert.equal(reopened.controls.find(({ id }) => id === 'Six').collapsed, false);
-  assert.equal(reopened.controls.find(({ id }) => id === 'S0').collapsed, true);
+  assert.equal(reopened.controls.find(({ id }) => id === 'Nine').collapsed, false);
+  assert.equal(reopened.controls.find(({ id }) => id === 'N0').collapsed, true);
   assert.doesNotMatch(reopened.svg, /data-id="node:T\d/);
-  assert.match(diagram.view(new Set()).svg, /data-id="node:T5"/);
-  assert.equal(diagram.view().controls.find(({ id }) => id === 'Six').collapsed, true);
+  assert.match(diagram.view(new Set()).svg, /data-id="node:T8"/);
+  assert.equal(diagram.view().controls.find(({ id }) => id === 'Nine').collapsed, true);
+});
+
+test('a custom collapse threshold overrides the default', async () => {
+  const source = 'sankey\nRoot,A,1\nRoot,B,1\nA,End,1';
+  const diagram = await createSankeyDiagram(source, { collapseThreshold: 1 });
+  assert.deepEqual(diagram.initialCollapsed(), new Set(['Root']));
+  assertStub(diagram.view().svg, 'Root', 'A');
+
+  const zero = await createSankeyDiagram(source, { collapseThreshold: 0 });
+  assert.deepEqual(zero.initialCollapsed(), new Set(['Root', 'A']));
+  for (const collapseThreshold of [-1, 1.5, Infinity]) {
+    await assert.rejects(createSankeyDiagram(source, { collapseThreshold }), /collapseThreshold/);
+  }
 });

@@ -1,6 +1,6 @@
 import { addStubs } from './stubs.js';
 
-export function createVisibility(model) {
+export function createVisibility(model, collapseThreshold) {
   const { nodes, links } = model;
   const outgoing = new Map(nodes.map(({ id }) => [id, []]));
   const targets = new Set();
@@ -10,7 +10,7 @@ export function createVisibility(model) {
   }
   const roots = nodes.filter(({ id }) => !targets.has(id)).map(({ id }) => id);
   const initialCollapsed = [...outgoing]
-    .filter(([, children]) => new Set(children.map(({ target }) => target)).size > 5)
+    .filter(([, children]) => new Set(children.map(({ target }) => target)).size > collapseThreshold)
     .map(([id]) => id);
 
   function view(collapsed) {

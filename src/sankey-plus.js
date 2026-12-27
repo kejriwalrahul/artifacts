@@ -200,22 +200,27 @@ function formatView({ svg, width, height, layout }, controls) {
 /**
  * Prepare a Sankey diagram for repeated collapse/expand and layout.
  * @param {string} source
- * @param {{ minRowHeight?: number, minColumnWidth?: number }} [options] Minimum layout height
- *   per row in the tallest column, and minimum layout width per column.
+ * @param {{ minRowHeight?: number, minColumnWidth?: number, collapseThreshold?: number }} [options]
+ *   Minimum row height and column width, and maximum direct children before a branch starts collapsed.
  * @returns {Promise<{ initialCollapsed(): Set<string>,
  *   view(collapsed?: ReadonlySet<string>, size?: SankeySize): SankeyView,
  *   focus(id: string, size?: SankeySize): SankeyView }>}
  */
-export async function createSankeyDiagram(source, { minRowHeight = 0, minColumnWidth = 0 } = {}) {
+export async function createSankeyDiagram(source, {
+  minRowHeight = 0, minColumnWidth = 0, collapseThreshold = 8,
+} = {}) {
   for (const [name, value] of Object.entries({ minRowHeight, minColumnWidth })) {
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(`${name} must be a finite, non-negative number.`);
     }
   }
+  if (!Number.isSafeInteger(collapseThreshold) || collapseThreshold < 0) {
+    throw new Error('collapseThreshold must be a non-negative safe integer.');
+  }
   const definition = getDefinition(source);
   await ready;
   const { parse } = await mermaid.prepare(definition);
-  const visibility = createVisibility(parse.model);
+  const visibility = createVisibility(parse.model, collapseThreshold);
   const options = { minRowHeight, minColumnWidth };
   let cached;
   // Collapsed and focused views reuse the full diagram's colors and scale for the same size.

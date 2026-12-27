@@ -16,13 +16,17 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 `.mermaid`, or `.txt` file to render it immediately. Files are read in the
 browser and are not uploaded to a server.
 
-The demo saves the latest editor contents in this browser and restores them
-on refresh, even if the draft has not been rendered. The diagram is laid out
-to fill the preview, and it redraws when the window is resized or the device
-rotates, keeping the same part of the diagram in view. Diagrams grow taller
-when more nodes are stacked in a column, and keep a minimum width per column
-on narrow screens; scroll inside the preview to see the rest rather than
-shrinking the nodes and labels.
+The demo saves the latest editor contents and valid **Auto-collapse above**
+setting in this browser and restores both on refresh, even if the draft has
+not been rendered. The threshold defaults to 8: branches with nine or more
+distinct direct children start collapsed. Change the threshold and select
+**Render diagram** to apply it.
+
+The diagram fills the preview and redraws when the window is resized or the
+device rotates, keeping the same part of the diagram in view. Diagrams grow
+taller when more nodes are stacked in a column, and keep a minimum width per
+column on narrow screens; scroll inside the preview to see the rest rather
+than shrinking the nodes and labels.
 
 Pinch with two fingers inside the preview to zoom around your fingers, or use
 the **−** and **+** buttons. Select the percentage to reset zoom to 100%.
@@ -31,8 +35,7 @@ when you render a new source.
 
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to replace its outgoing links with short ribbons and hide downstream
-nodes that no other open branch reaches. Nodes with more than five distinct
-direct children start collapsed. Activate a collapsed node to expand it
+nodes that no other open branch reaches. Activate a collapsed node to expand it
 without resetting nested collapse states. A dashed outline marks collapsed
 nodes. The diagram redraws to fit the visible branches and tries alternate
 node orders to reduce flow-line crossings, so nodes can move as you toggle them.
@@ -64,10 +67,12 @@ const view = diagram.view(new Set(['Incoming']));
 Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
 names. Omit it to use the default collapsed branches, or pass `new Set()` to
-show the full diagram. Use `diagram.initialCollapsed()` to get a fresh,
-mutable copy of the default set for interactive toggles. Each entry in
-`view.controls` contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
-SVG view box. Controls that can focus but not toggle a branch have `focusOnly`
+show the full diagram. Set `collapseThreshold` in `createSankeyDiagram()`
+options to override the default of 8. It must be a non-negative safe integer.
+Use `diagram.initialCollapsed()` to get a fresh, mutable copy of the default
+set for interactive toggles. Each entry in `view.controls` contains the node's
+`id`, `collapsed` state, and `bounds` as fractions of the SVG view box.
+Controls that can focus but not toggle a branch have `focusOnly`
 set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
 To keep diagrams readable, pass `{ minRowHeight: 96, minColumnWidth: 160 }` as
