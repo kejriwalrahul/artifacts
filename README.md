@@ -25,8 +25,8 @@ than shrinking the nodes and labels.
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to hide its outgoing links and downstream nodes that no other open
 branch reaches. Activate it again to expand it without resetting nested
-collapse states. A dashed outline marks collapsed nodes. Nodes keep their
-positions and flow sizes as you toggle them.
+collapse states. A dashed outline marks collapsed nodes. The diagram redraws
+to fit the visible branches, so nodes can move as you toggle them.
 
 ### Library API
 
@@ -43,7 +43,7 @@ const svg = await renderSankey(source); // Static rendering.
 
 const diagram = await createSankeyDiagram(source);
 const view = diagram.view(new Set(['Incoming']));
-// view.svg contains the filtered SVG; view.controls lists visible branches.
+// view.svg contains a new layout of the visible flows.
 ```
 
 Pass plain Mermaid source beginning with the Sankey header on its own line.
@@ -54,7 +54,7 @@ SVG view box. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
 To give tall diagrams more room, pass `{ minRowHeight: 64 }` as the second
 argument to `createSankeyDiagram()`, as the demo does. This sets a minimum
-layout height per row in the most densely stacked column.
+layout height per visible row in the most densely stacked column.
 
 ### GitHub Pages
 

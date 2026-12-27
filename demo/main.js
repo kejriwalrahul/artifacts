@@ -13,7 +13,6 @@ const branchControls = document.querySelector('#branch-controls');
 
 let previewUrl;
 let requestId = 0;
-const collapsed = new Set();
 const sourceKey = 'artifacts:sankey-plus:source';
 
 function saveSource() {
@@ -33,13 +32,13 @@ function restoreSource() {
   }
 }
 
-function showView(diagram, focusedId) {
+function showView(diagram, collapsed = new Set(), focusedId) {
   const { svg, width, aspectRatio, controls } = diagram.view(collapsed);
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
-  frame.style.minWidth = `${width}px`;
+  frame.style.width = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
   viewport.hidden = false;
 
@@ -56,15 +55,24 @@ function showView(diagram, focusedId) {
     button.setAttribute('aria-label', label);
     button.title = label;
     button.addEventListener('click', () => {
-      if (isCollapsed) collapsed.delete(id);
-      else collapsed.add(id);
-      showView(diagram, id);
+      const next = new Set(collapsed);
+      if (isCollapsed) next.delete(id);
+      else next.add(id);
+      try {
+        showView(diagram, next, id);
+        status.textContent = 'Diagram rendered.';
+      } catch (error) {
+        status.textContent = `Could not redraw diagram: ${error.message}`;
+      }
     });
     if (id === focusedId) focusTarget = button;
     return button;
   }));
   hint.hidden = controls.length === 0;
-  focusTarget?.focus({ preventScroll: true });
+  if (focusTarget) {
+    focusTarget.focus({ preventScroll: true });
+    focusTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 }
 
 function clearPreview() {
@@ -73,7 +81,6 @@ function clearPreview() {
   hint.hidden = true;
   preview.removeAttribute('src');
   branchControls.replaceChildren();
-  collapsed.clear();
   if (previewUrl) {
     URL.revokeObjectURL(previewUrl);
     previewUrl = undefined;
