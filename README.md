@@ -27,8 +27,9 @@ check can collapse a branch; use **-1** to disable either check independently.
 The flow check is off by default and is skipped if total root outflow is zero.
 Select **Render diagram** to apply changes.
 
-The diagram fills the preview and redraws when the window is resized or the
-device rotates, keeping the same part of the diagram in view. Diagrams grow
+Both tabs use the available window width with small side margins. The diagram
+fills the preview and redraws when the window is resized or the device
+rotates, keeping the same part of the diagram in view. Diagrams grow
 taller when more nodes are stacked in a column, and keep a minimum width per
 column on narrow screens; scroll inside the preview to see the rest rather
 than shrinking the nodes and labels.
