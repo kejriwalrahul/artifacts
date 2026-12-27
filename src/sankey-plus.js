@@ -58,14 +58,9 @@ function measureGrid(nodes) {
 }
 
 function layoutView(model, context, {
-  visibility, collapsed, full, minRowHeight, minColumnWidth = 0, focused, size,
+  visible, collapsed, full, minRowHeight, minColumnWidth = 0, size,
 }) {
-  if (focused) model = focused.model;
-  const visibleModel = visibility ? {
-    ...model,
-    nodes: model.nodes.filter(({ ast }) => visibility.nodeIds.has(ast)),
-    links: model.links.filter(({ ast }) => visibility.linkIds.has(ast)),
-  } : model;
+  const visibleModel = visible?.model ?? model;
 
   let layout = sankey.layout(visibleModel, context);
   const { rows, columns } = measureGrid(layout.nodes);
@@ -116,14 +111,14 @@ function layoutView(model, context, {
   };
   layout = optimizeNodeOrder(visibleModel, layout, (ordered) => sankey.layout(ordered, orderedContext));
 
-  if (!collapsed?.size && !focused) return layout;
-  // A collapsed root can have no visible links and would otherwise draw at zero height.
+  if (!visible) return layout;
+  // Zero-valued nodes still need a usable click target.
   const half = rows === 1 ? 8 : Math.max(1, Math.min(layout.padding, 16)) / 2;
   const { bounds } = layout;
   let top = bounds.y;
   let bottom = bounds.y + bounds.height;
   const nodes = layout.nodes.map((node) => {
-    if ((!collapsed?.has(node.id) && !focused) || node.y1 > node.y0) return node;
+    if ((collapsed && !collapsed.has(node.id)) || visible.stubs.has(node.id) || node.y1 > node.y0) return node;
     const y0 = node.y0 - half;
     const y1 = node.y1 + half;
     top = Math.min(top, y0);
@@ -131,14 +126,14 @@ function layoutView(model, context, {
     return { ...node, y0, y1 };
   });
   const resized = { ...layout, nodes, bounds: { ...bounds, y: top, height: bottom - top } };
-  return focused ? truncateStubs(resized, focused.stubs) : resized;
+  return truncateStubs(resized, visible.stubs);
 }
 
 function truncateStubs(layout, stubs) {
   if (!stubs.size) return layout;
   const links = layout.links.map((link) => {
     const { from, to } = link.path;
-    const length = Math.min(40, (to.x - from.x) / 3);
+    const length = Math.max(1, Math.min(40, (to.x - from.x) / 3));
     if (stubs.has(layout.nodes[link.source].id)) {
       const start = { x: to.x - length, y: to.y };
       return { ...link, path: { from: start, c1: start, c2: to, to }, sourceFill: link.targetFill };
@@ -207,7 +202,8 @@ function formatView({ svg, width, height, layout }, controls) {
  * @param {string} source
  * @param {{ minRowHeight?: number, minColumnWidth?: number }} [options] Minimum layout height
  *   per row in the tallest column, and minimum layout width per column.
- * @returns {Promise<{ view(collapsed?: ReadonlySet<string>, size?: SankeySize): SankeyView,
+ * @returns {Promise<{ initialCollapsed(): Set<string>,
+ *   view(collapsed?: ReadonlySet<string>, size?: SankeySize): SankeyView,
  *   focus(id: string, size?: SankeySize): SankeyView }>}
  */
 export async function createSankeyDiagram(source, { minRowHeight = 0, minColumnWidth = 0 } = {}) {
@@ -248,11 +244,12 @@ export async function createSankeyDiagram(source, { minRowHeight = 0, minColumnW
   base();
 
   return {
-    view(collapsed = new Set(), size) {
+    initialCollapsed: visibility.initialCollapsed,
+    view(collapsed = visibility.initialCollapsed(), size) {
       const { expanded, full, size: requested } = base(size);
-      const visible = visibility(collapsed);
-      const view = visible.linkIds.size === expanded.layout.links.length ? expanded :
-        drawView(definition, { ...options, visibility: visible, collapsed, full, size: requested });
+      const visible = visibility.view(collapsed);
+      const view = visible.stubs.size === 0 ? expanded :
+        drawView(definition, { ...options, visible, collapsed, full, size: requested });
       const branches = new Map(visible.controls.map((node) => [node.id, node]));
       return formatView(view, view.layout.nodes.map(({ id }) =>
         branches.get(id) ?? { id, collapsed: false, focusOnly: true }));
@@ -260,7 +257,7 @@ export async function createSankeyDiagram(source, { minRowHeight = 0, minColumnW
     focus(id, size) {
       const { full, size: requested } = base(size);
       const focused = focusModel(parse.model, id);
-      const view = drawView(definition, { ...options, focused, full, size: requested });
+      const view = drawView(definition, { ...options, visible: focused, full, size: requested });
       return formatView(view, focused.model.nodes
         .filter((node) => !focused.stubs.has(node.id))
         .map((node) => ({ id: node.id, collapsed: false, focusOnly: true })));

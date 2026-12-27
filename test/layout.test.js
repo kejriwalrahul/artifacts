@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
 
+function assertStub(svg, source, target, direction = 'out') {
+  const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));
+  assert.ok(stub, `Expected a stub for ${source} → ${target}`);
+  const [, start, startY, end, endY] = stub[1].match(/^M([^,]+),([^C]+)C.+ ([^, ]+),([^,]+)$/);
+  assert.ok(Number(end) - Number(start) > 0 && Number(end) - Number(start) <= 40.01);
+  assert.equal(startY, endY);
+  const visible = direction === 'in' ? target : source;
+  const [, x, width] = svg.match(new RegExp(`data-id="node:${visible}"[^>]*transform="translate\\(([^,]+),[^)]+\\)"><rect width="([^"]+)"`));
+  assert.equal(direction === 'in' ? Number(end) : Number(start),
+    Number(x) + (direction === 'out' ? Number(width) : 0));
+}
+
 test('size fits the container width and height, with minimum column width and row height', async () => {
   const source = 'sankey\nA,B,3\nA,C,2\nB,D,3\nC,D,2';
   const diagram = await createSankeyDiagram(source, { minRowHeight: 96, minColumnWidth: 160 });
@@ -40,17 +52,9 @@ Independent,Separate,1`);
     ['Root', 'Excluded', 'out'], ['Feeder', 'Other', 'out'],
     ['Origin', 'Root', 'in'], ['Alternative', 'Feeder', 'in'],
   ]) {
-    const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));
-    assert.ok(stub, `Expected a stub for ${source} → ${target}`);
-    const [, start, startY, end, endY] = stub[1].match(/^M([^,]+),([^C]+)C.+ ([^, ]+),([^,]+)$/);
-    assert.ok(Number(end) - Number(start) > 0 && Number(end) - Number(start) <= 40.01);
-    assert.equal(startY, endY);
-    const visible = direction === 'in' ? target : source;
-    const [, x, width] = svg.match(new RegExp(`data-id="node:${visible}"[^>]*transform="translate\\(([^,]+),[^)]+\\)"><rect width="([^"]+)"`));
-    assert.equal(direction === 'in' ? Number(end) : Number(start),
-      Number(x) + (direction === 'out' ? Number(width) : 0));
+    assertStub(svg, source, target, direction);
   }
-  assert.doesNotMatch(svg, /data-id="(?:node:(?:Origin|Remote|Alternative|Excluded|Other|Independent)|link:Remote|focus-stub:)/);
+  assert.doesNotMatch(svg, /data-id="(?:node:(?:Origin|Remote|Alternative|Excluded|Other|Independent)|link:Remote|stub:)/);
   assert.match(diagram.view().svg, /data-id="node:Excluded"/);
   assert.throws(() => diagram.focus('Missing'), /Unknown Sankey node/);
 });
@@ -58,7 +62,7 @@ Independent,Separate,1`);
 test('widely stacked rows have at least 36 SVG units between nodes', async () => {
   const rows = Array.from({ length: 12 }, (_, i) => `Root,Leaf ${i},1`);
   const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 96 });
-  const leaves = [...diagram.view().svg.matchAll(
+  const leaves = [...diagram.view(new Set()).svg.matchAll(
     /data-id="node:Leaf \d+"[^>]*transform="translate\([^,]+,([^)]+)\)"><rect width="[^"]+" height="([^"]+)"/g,
   )].map(([, y, height]) => ({ y: Number(y), height: Number(height) }))
     .sort((a, b) => a.y - b.y);
@@ -103,7 +107,7 @@ test('redraw fits the remaining rows and columns without hiding shared flows', a
     `Fan,Row ${i},1\nRow ${i},Leaf ${i},1\nLeaf ${i},End ${i},1`);
   const source = ['sankey', 'Fan,Shared,2', 'Other,Shared,3', 'Shared,Kept,3', ...rows].join('\n');
   const diagram = await createSankeyDiagram(source, { minRowHeight: 64 });
-  const expanded = diagram.view();
+  const expanded = diagram.view(new Set());
   const collapsed = diagram.view(new Set(['Fan']));
 
   const expandedHeight = expanded.width / expanded.aspectRatio;
@@ -111,16 +115,19 @@ test('redraw fits the remaining rows and columns without hiding shared flows', a
   assert.ok(collapsed.width / collapsed.aspectRatio < expandedHeight / 2);
   assert.ok(collapsed.width < expanded.width);
   assert.match(collapsed.svg, /data-id="node:Kept"/);
+  assert.match(collapsed.svg, /data-id="link:Other-&gt;Shared"/);
+  assertStub(collapsed.svg, 'Fan', 'Shared');
   assert.doesNotMatch(collapsed.svg, /data-id="node:(Row|Leaf|End)/);
   assert.ok(collapsed.controls.find(({ id }) => id === 'Fan').collapsed);
-  assert.deepEqual(diagram.view(), expanded);
+  assert.deepEqual(diagram.view(new Set()), expanded);
 });
 
-test('a collapsed root without visible links still has a node and an expand target', async () => {
+test('a collapsed root has outgoing stubs and an expand target', async () => {
   const diagram = await createSankeyDiagram('sankey\nRoot,Branch,4\nBranch,Leaf,4');
   const collapsed = diagram.view(new Set(['Root', 'Branch']));
   assert.match(collapsed.svg, /data-id="node:Root"/);
-  assert.doesNotMatch(collapsed.svg, /data-id="(?:node:(?:Branch|Leaf)|link:)/);
+  assert.doesNotMatch(collapsed.svg, /data-id="(?:node:(?:Branch|Leaf)|link:Branch|stub:)/);
+  assertStub(collapsed.svg, 'Root', 'Branch');
   assert.equal(collapsed.controls.length, 1);
   const [root] = collapsed.controls;
   assert.equal(root.id, 'Root');
@@ -130,5 +137,29 @@ test('a collapsed root without visible links still has a node and an expand targ
   const reopened = diagram.view(new Set(['Branch']));
   assert.match(reopened.svg, /data-id="node:Branch"/);
   assert.doesNotMatch(reopened.svg, /data-id="node:Leaf"/);
+  assertStub(reopened.svg, 'Branch', 'Leaf');
   assert.ok(reopened.controls.find(({ id }) => id === 'Branch').collapsed);
+});
+
+test('only branches with more than five distinct direct children start collapsed', async () => {
+  const diagram = await createSankeyDiagram([
+    'sankey', 'Five,F0,1',
+    ...Array.from({ length: 5 }, (_, i) => `Five,F${i},1`),
+    ...Array.from({ length: 6 }, (_, i) => `Six,S${i},1\nS0,T${i},1`),
+  ].join('\n'));
+  const collapsed = diagram.initialCollapsed();
+  assert.deepEqual(collapsed, new Set(['Six', 'S0']));
+  const initial = diagram.view();
+  assert.equal(initial.controls.find(({ id }) => id === 'Five').collapsed, false);
+  assert.equal(initial.controls.find(({ id }) => id === 'Six').collapsed, true);
+  assert.doesNotMatch(initial.svg, /data-id="node:S\d/);
+  assertStub(initial.svg, 'Six', 'S0');
+
+  collapsed.delete('Six');
+  const reopened = diagram.view(collapsed);
+  assert.equal(reopened.controls.find(({ id }) => id === 'Six').collapsed, false);
+  assert.equal(reopened.controls.find(({ id }) => id === 'S0').collapsed, true);
+  assert.doesNotMatch(reopened.svg, /data-id="node:T\d/);
+  assert.match(diagram.view(new Set()).svg, /data-id="node:T5"/);
+  assert.equal(diagram.view().controls.find(({ id }) => id === 'Six').collapsed, true);
 });

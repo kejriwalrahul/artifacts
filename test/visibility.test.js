@@ -9,9 +9,13 @@ const links = ['AC', 'BC', 'CD', 'AE', 'EF', 'CD', 'GH'].map(([source, target], 
 const visibility = createVisibility({ nodes, links });
 
 test('collapsing a root cuts its links but leaves shared descendants and unrelated flows', () => {
-  const { nodeIds, linkIds, controls } = visibility(new Set(['A']));
-  assert.deepEqual([...nodeIds], ['node:A', 'node:B', 'node:C', 'node:D', 'node:G', 'node:H']);
-  assert.deepEqual([...linkIds].sort(), ['link:1', 'link:2', 'link:5', 'link:6']);
+  const { model, stubs, controls } = visibility.view(new Set(['A']));
+  assert.deepEqual(model.nodes.filter(({ id }) => !stubs.has(id)).map(({ id }) => id),
+    ['A', 'B', 'C', 'D', 'G', 'H']);
+  assert.deepEqual(model.links.filter(({ target }) => !stubs.has(target)).map(({ ast }) => ast),
+    ['link:1', 'link:2', 'link:5', 'link:6']);
+  assert.deepEqual(model.links.filter(({ target }) => stubs.has(target)).map(({ ast }) => ast),
+    ['link:0', 'link:3']);
   assert.deepEqual(controls, [
     { id: 'A', collapsed: true }, { id: 'B', collapsed: false },
     { id: 'C', collapsed: false }, { id: 'G', collapsed: false },
@@ -20,13 +24,13 @@ test('collapsing a root cuts its links but leaves shared descendants and unrelat
 
 test('reopening a branch preserves a nested collapse but restores its siblings', () => {
   const collapsed = new Set(['A', 'E']);
-  assert.equal(visibility(collapsed).controls.some(({ id }) => id === 'E'), false);
+  assert.equal(visibility.view(collapsed).controls.some(({ id }) => id === 'E'), false);
 
   collapsed.delete('A');
-  const { nodeIds, linkIds, controls } = visibility(collapsed);
-  assert.equal(nodeIds.has('node:E'), true);
-  assert.equal(nodeIds.has('node:F'), false);
-  assert.equal(linkIds.has('link:0'), true);
-  assert.equal(linkIds.has('link:4'), false);
+  const { model, stubs, controls } = visibility.view(collapsed);
+  assert.equal(model.nodes.some(({ id }) => id === 'E'), true);
+  assert.equal(model.nodes.some(({ id }) => id === 'F'), false);
+  assert.equal(model.links.find(({ ast }) => ast === 'link:0').target, 'C');
+  assert.ok(stubs.has(model.links.find(({ ast }) => ast === 'link:4').target));
   assert.deepEqual(controls.find(({ id }) => id === 'E'), { id: 'E', collapsed: true });
 });

@@ -30,11 +30,12 @@ Use one finger to scroll. Zoom is kept when the diagram redraws and resets
 when you render a new source.
 
 Click a node with outgoing links (or focus it with Tab and press Enter or
-Space) to hide its outgoing links and downstream nodes that no other open
-branch reaches. Activate it again to expand it without resetting nested
-collapse states. A dashed outline marks collapsed nodes. The diagram redraws
-to fit the visible branches and tries alternate node orders to reduce flow-line
-crossings between the same columns, so nodes can move as you toggle them.
+Space) to replace its outgoing links with short ribbons and hide downstream
+nodes that no other open branch reaches. Nodes with more than five distinct
+direct children start collapsed. Activate a collapsed node to expand it
+without resetting nested collapse states. A dashed outline marks collapsed
+nodes. The diagram redraws to fit the visible branches and tries alternate
+node orders to reduce flow-line crossings, so nodes can move as you toggle them.
 
 Press and hold a node, or use Shift+Enter, to isolate its downstream flow and
 one upstream hop into any node in that subflow. Short ribbons stand in for
@@ -62,8 +63,10 @@ const view = diagram.view(new Set(['Incoming']));
 
 Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
-names (omitting it shows the full diagram). Each entry in `view.controls`
-contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
+names. Omit it to use the default collapsed branches, or pass `new Set()` to
+show the full diagram. Use `diagram.initialCollapsed()` to get a fresh,
+mutable copy of the default set for interactive toggles. Each entry in
+`view.controls` contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
 SVG view box. Controls that can focus but not toggle a branch have `focusOnly`
 set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.

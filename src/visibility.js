@@ -1,4 +1,7 @@
-export function createVisibility({ nodes, links }) {
+import { addStubs } from './stubs.js';
+
+export function createVisibility(model) {
+  const { nodes, links } = model;
   const outgoing = new Map(nodes.map(({ id }) => [id, []]));
   const targets = new Set();
   for (const link of links) {
@@ -6,8 +9,11 @@ export function createVisibility({ nodes, links }) {
     targets.add(link.target);
   }
   const roots = nodes.filter(({ id }) => !targets.has(id)).map(({ id }) => id);
+  const initialCollapsed = [...outgoing]
+    .filter(([, children]) => new Set(children.map(({ target }) => target)).size > 5)
+    .map(([id]) => id);
 
-  return (collapsed) => {
+  function view(collapsed) {
     const visibleNodes = new Set(roots);
     const visibleLinks = new Set();
     const pending = [...roots];
@@ -15,7 +21,7 @@ export function createVisibility({ nodes, links }) {
       const id = pending.pop();
       if (collapsed.has(id)) continue;
       for (const link of outgoing.get(id)) {
-        visibleLinks.add(link.ast);
+        visibleLinks.add(link);
         if (!visibleNodes.has(link.target)) {
           visibleNodes.add(link.target);
           pending.push(link.target);
@@ -23,12 +29,16 @@ export function createVisibility({ nodes, links }) {
       }
     }
 
-    return {
-      nodeIds: new Set(nodes.filter(({ id }) => visibleNodes.has(id)).map(({ ast }) => ast)),
-      linkIds: visibleLinks,
-      controls: nodes
-        .filter(({ id }) => visibleNodes.has(id) && outgoing.get(id).length > 0)
-        .map(({ id }) => ({ id, collapsed: collapsed.has(id) })),
+    const included = nodes.filter(({ id }) => visibleNodes.has(id));
+    const controls = included.filter(({ id }) => outgoing.get(id).length > 0)
+      .map(({ id }) => ({ id, collapsed: collapsed.has(id) }));
+    const groups = controls.filter(({ collapsed }) => collapsed)
+      .map(({ id }) => ({ id, omitted: outgoing.get(id), endpoint: 'target' }));
+    const visibleModel = {
+      ...model, nodes: included, links: links.filter((link) => visibleLinks.has(link)),
     };
-  };
+    return { ...addStubs(visibleModel, nodes, groups), controls };
+  }
+
+  return { initialCollapsed: () => new Set(initialCollapsed), view };
 }

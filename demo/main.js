@@ -128,7 +128,7 @@ viewport.addEventListener('click', (event) => {
   }
 }, { capture: true });
 
-function showView(diagram, collapsed = new Set(), activeId, focusId, { keepScroll = false } = {}) {
+function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } = {}) {
   viewport.hidden = false;
   zoomControls.hidden = false;
   viewport.classList.toggle('is-focused', focusId !== undefined);
@@ -323,7 +323,7 @@ async function updatePreview(readFile) {
     const diagram = await createSankeyDiagram(source.value, { minRowHeight: 96, minColumnWidth: 160 });
     if (id !== requestId) return;
 
-    showView(diagram);
+    showView(diagram, diagram.initialCollapsed());
     status.textContent = 'Diagram rendered.';
   } catch (error) {
     if (id !== requestId) return;
