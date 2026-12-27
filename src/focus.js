@@ -8,35 +8,33 @@ export function focusModel(model, focusId) {
   }
 
   const visible = new Set([focusId]);
-  const links = new Set();
-  function traverse(edges, endpoint) {
-    const pending = [...visible];
-    while (pending.length) {
-      for (const link of edges.get(pending.pop())) {
-        links.add(link);
-        const id = link[endpoint];
-        if (visible.has(id)) continue;
-        visible.add(id);
-        pending.push(id);
-      }
+  const downstream = [focusId];
+  for (const id of downstream) {
+    for (const { target } of outgoing.get(id)) {
+      if (visible.has(target)) continue;
+      visible.add(target);
+      downstream.push(target);
     }
   }
-  traverse(outgoing, 'target');
-  traverse(incoming, 'source');
+  for (const id of downstream) {
+    for (const { source } of incoming.get(id)) visible.add(source);
+  }
 
   const nodes = model.nodes.filter(({ id }) => visible.has(id));
-  const included = model.links.filter((link) => links.has(link));
+  const included = model.links.filter(({ source, target }) => visible.has(source) && visible.has(target));
   const stubs = new Set();
+  function addStubs(id, links, endpoint) {
+    const omitted = links.filter((link) => !visible.has(link[endpoint]));
+    if (!omitted.length) return;
+    let stub = `Omitted ${endpoint} for ${id}`;
+    while (outgoing.has(stub) || stubs.has(stub)) stub += ' ';
+    nodes.push({ id: stub, ast: `focus-stub:${stub}` });
+    stubs.add(stub);
+    for (const link of omitted) included.push({ ...link, [endpoint]: stub });
+  }
   for (const { id } of nodes.slice()) {
-    const omitted = outgoing.get(id).filter((link) => !links.has(link));
-    if (!omitted.length) continue;
-    let target = `Omitted from ${id}`;
-    while (outgoing.has(target)) target += ' ';
-    outgoing.set(target, []);
-    nodes.push({ id: target, ast: `focus-stub:${id}` });
-    // Keep the original outflow in the layout, but only draw the start of its ribbon.
-    stubs.add(target);
-    included.push(...omitted.map((link) => ({ ...link, target })));
+    addStubs(id, incoming.get(id), 'source');
+    addStubs(id, outgoing.get(id), 'target');
   }
   return { model: { ...model, nodes, links: included }, stubs };
 }

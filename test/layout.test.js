@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
 
-test('focused views keep downstream flow and all feeding ancestors, with short unrelated outflows', async () => {
+test('focused views keep direct feeders and truncate deeper inflows and unrelated outflows', async () => {
   const diagram = await createSankeyDiagram(`sankey
+Origin,Root,9
 Root,Selected,5
 Selected,Merge,5
+Remote,Alternative,2
 Alternative,Feeder,2
 Feeder,Merge,2
 Merge,End,7
@@ -14,16 +16,24 @@ Feeder,Other,3
 Independent,Separate,1`);
   const { svg, controls } = diagram.focus('Selected');
   assert.deepEqual(controls.map(({ id }) => id), [
-    'Root', 'Selected', 'Merge', 'Alternative', 'Feeder', 'End',
+    'Root', 'Selected', 'Merge', 'Feeder', 'End',
   ]);
   assert.match(svg, /data-id="link:Feeder-&gt;Merge"/);
-  for (const [source, target] of [['Root', 'Excluded'], ['Feeder', 'Other']]) {
+  for (const [source, target, direction] of [
+    ['Root', 'Excluded', 'out'], ['Feeder', 'Other', 'out'],
+    ['Origin', 'Root', 'in'], ['Alternative', 'Feeder', 'in'],
+  ]) {
     const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));
-    assert.ok(stub, `Expected an outflow stub from ${source}`);
-    const [, start, end] = stub[1].match(/^M([^,]+),[^C]+C.+ ([^, ]+),[^,]+$/);
+    assert.ok(stub, `Expected a stub for ${source} → ${target}`);
+    const [, start, startY, end, endY] = stub[1].match(/^M([^,]+),([^C]+)C.+ ([^, ]+),([^,]+)$/);
     assert.ok(Number(end) - Number(start) > 0 && Number(end) - Number(start) <= 40.01);
+    assert.equal(startY, endY);
+    const visible = direction === 'in' ? target : source;
+    const [, x, width] = svg.match(new RegExp(`data-id="node:${visible}"[^>]*transform="translate\\(([^,]+),[^)]+\\)"><rect width="([^"]+)"`));
+    assert.equal(direction === 'in' ? Number(end) : Number(start),
+      Number(x) + (direction === 'out' ? Number(width) : 0));
   }
-  assert.doesNotMatch(svg, /data-id="(?:node:(?:Excluded|Other|Independent)|focus-stub:)/);
+  assert.doesNotMatch(svg, /data-id="(?:node:(?:Origin|Remote|Alternative|Excluded|Other|Independent)|link:Remote|focus-stub:)/);
   assert.match(diagram.view().svg, /data-id="node:Excluded"/);
   assert.throws(() => diagram.focus('Missing'), /Unknown Sankey node/);
 });

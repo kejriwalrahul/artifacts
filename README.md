@@ -30,8 +30,9 @@ to fit the visible branches and tries alternate node orders to reduce flow-line
 crossings between the same columns, so nodes can move as you toggle them.
 
 Press and hold a node, or use Shift+Enter, to isolate its downstream flow and
-the upstream paths that feed it, including paths that join farther downstream.
-Short ribbons show unrelated outflows without drawing their destinations.
+one upstream hop into any node in that subflow. Short ribbons stand in for
+deeper ancestors and unrelated outflows. A high-contrast outline marks the
+focused node.
 Select **×** to restore the previous view and its collapsed branches.
 
 ### Library API

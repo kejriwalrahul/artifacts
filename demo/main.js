@@ -50,7 +50,7 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
     try {
       showView(diagram, nextCollapsed, nextActive, nextFocus);
       status.textContent = nextFocus === undefined
-        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Short ribbons show omitted outflows.`;
+        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Short ribbons show omitted inflows and outflows.`;
     } catch (error) {
       status.textContent = `Could not redraw diagram: ${error.message}`;
     }

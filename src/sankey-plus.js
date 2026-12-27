@@ -120,16 +120,30 @@ function layoutView(model, context, { visibility, collapsed, full, minRowHeight,
 function truncateStubs(layout, stubs) {
   if (!stubs.size) return layout;
   const links = layout.links.map((link) => {
-    if (!stubs.has(layout.nodes[link.target].id)) return link;
     const { from, to } = link.path;
-    const x = from.x + Math.min(40, (to.x - from.x) / 3);
-    const end = { x, y: from.y };
-    return { ...link, path: { from, c1: from, c2: end, to: end }, targetFill: link.sourceFill };
+    const length = Math.min(40, (to.x - from.x) / 3);
+    if (stubs.has(layout.nodes[link.source].id)) {
+      const start = { x: to.x - length, y: to.y };
+      return { ...link, path: { from: start, c1: start, c2: to, to }, sourceFill: link.targetFill };
+    }
+    if (stubs.has(layout.nodes[link.target].id)) {
+      const end = { x: from.x + length, y: from.y };
+      return { ...link, path: { from, c1: from, c2: end, to: end }, targetFill: link.sourceFill };
+    }
+    return link;
   });
   const nodes = layout.nodes.filter(({ id }) => !stubs.has(id));
-  const right = Math.max(...nodes.flatMap(({ x1, label }) => [x1, label.box.x + label.box.width + 2]),
-    ...links.map(({ path }) => path.to.x));
-  return { ...layout, nodes, links, bounds: { ...layout.bounds, width: right - layout.bounds.x } };
+  let left = Infinity;
+  let right = -Infinity;
+  for (const { x0, x1, label } of nodes) {
+    left = Math.min(left, x0, label.box.x - 2);
+    right = Math.max(right, x1, label.box.x + label.box.width + 2);
+  }
+  for (const { path } of links) {
+    left = Math.min(left, path.from.x);
+    right = Math.max(right, path.to.x);
+  }
+  return { ...layout, nodes, links, bounds: { ...layout.bounds, x: left, width: right - left } };
 }
 
 function drawView(definition, options) {
