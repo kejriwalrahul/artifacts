@@ -1,6 +1,6 @@
 import { addStubs } from './stubs.js';
 
-export function createVisibility(model, collapseThreshold) {
+export function createVisibility(model, collapseThreshold, minFlowToExpand) {
   const { nodes, links } = model;
   const outgoing = new Map(nodes.map(({ id }) => [id, []]));
   const targets = new Set();
@@ -9,8 +9,13 @@ export function createVisibility(model, collapseThreshold) {
     targets.add(link.target);
   }
   const roots = nodes.filter(({ id }) => !targets.has(id)).map(({ id }) => id);
+  const sumFlow = (outgoingLinks) => outgoingLinks.reduce((sum, { flow }) => sum + flow, 0);
+  const rootFlow = minFlowToExpand > 0 ? roots.reduce((sum, id) => sum + sumFlow(outgoing.get(id)), 0) : 0;
   const initialCollapsed = [...outgoing]
-    .filter(([, children]) => new Set(children.map(({ target }) => target)).size > collapseThreshold)
+    .filter(([, children]) => children.length > 0 && (
+      (collapseThreshold >= 0 && new Set(children.map(({ target }) => target)).size > collapseThreshold) ||
+      (rootFlow > 0 && sumFlow(children) / rootFlow < minFlowToExpand / 100)
+    ))
     .map(([id]) => id);
 
   function view(collapsed) {

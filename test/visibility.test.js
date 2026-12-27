@@ -6,7 +6,7 @@ const nodes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((id) => ({ id, ast: `
 const links = ['AC', 'BC', 'CD', 'AE', 'EF', 'CD', 'GH'].map(([source, target], index) => ({
   source, target, ast: `link:${index}`,
 }));
-const visibility = createVisibility({ nodes, links }, 8);
+const visibility = createVisibility({ nodes, links }, 8, -1);
 
 test('collapsing a root cuts its links but leaves shared descendants and unrelated flows', () => {
   const { model, stubs, controls } = visibility.view(new Set(['A']));

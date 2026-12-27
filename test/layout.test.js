@@ -172,7 +172,35 @@ test('a custom collapse threshold overrides the default', async () => {
 
   const zero = await createSankeyDiagram(source, { collapseThreshold: 0 });
   assert.deepEqual(zero.initialCollapsed(), new Set(['Root', 'A']));
-  for (const collapseThreshold of [-1, 1.5, Infinity]) {
+  for (const collapseThreshold of [-2, 1.5, Infinity]) {
     await assert.rejects(createSankeyDiagram(source, { collapseThreshold }), /collapseThreshold/);
+  }
+});
+
+test('minimum flow uses outgoing weights as a share of total root outflow', async () => {
+  const source = `sankey
+Root,Small,31
+Root,Exact,29
+Other,Large,40
+Small,A,2
+Small,B,3
+Exact,C,29
+Large,D,40`;
+  const flowOnly = await createSankeyDiagram(source, { collapseThreshold: -1, minFlowToExpand: 29 });
+  assert.deepEqual(flowOnly.initialCollapsed(), new Set(['Small']));
+  assertStub(flowOnly.view().svg, 'Small', 'A');
+
+  const combined = await createSankeyDiagram(source, { collapseThreshold: 1, minFlowToExpand: 29 });
+  assert.deepEqual(combined.initialCollapsed(), new Set(['Root', 'Small']));
+  const neither = await createSankeyDiagram(source, { collapseThreshold: -1, minFlowToExpand: -1 });
+  assert.deepEqual(neither.initialCollapsed(), new Set());
+});
+
+test('the flow threshold ignores zero total root flow and rejects invalid percentages', async () => {
+  const source = 'sankey\nRoot,Leaf,0';
+  const diagram = await createSankeyDiagram(source, { minFlowToExpand: 12.5 });
+  assert.deepEqual(diagram.initialCollapsed(), new Set());
+  for (const minFlowToExpand of [-0.5, 100.01, Infinity]) {
+    await assert.rejects(createSankeyDiagram(source, { minFlowToExpand }), /minFlowToExpand/);
   }
 });

@@ -4,6 +4,7 @@ import './style.css';
 const editor = document.querySelector('#editor');
 const source = document.querySelector('#source');
 const collapseThreshold = document.querySelector('#collapse-threshold');
+const minFlowToExpand = document.querySelector('#min-flow-to-expand');
 const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
@@ -25,7 +26,12 @@ let suppressTouchActivation = false;
 const minZoom = 0.5;
 const maxZoom = 4;
 const sourceKey = 'artifacts:sankey-plus:source';
-const collapseThresholdKey = 'artifacts:sankey-plus:collapse-threshold';
+const collapseSettings = [collapseThreshold, minFlowToExpand];
+
+function validateMinFlow() {
+  const value = minFlowToExpand.valueAsNumber;
+  minFlowToExpand.setCustomValidity(value > -1 && value < 0 ? 'Enter -1 or a percentage from 0 to 100.' : '');
+}
 
 function measureViewport() {
   const style = getComputedStyle(viewport);
@@ -40,8 +46,8 @@ function measureViewport() {
 function saveDraft() {
   try {
     localStorage.setItem(sourceKey, source.value);
-    if (collapseThreshold.validity.valid) {
-      localStorage.setItem(collapseThresholdKey, collapseThreshold.value);
+    for (const field of collapseSettings) {
+      if (field.validity.valid) localStorage.setItem(`artifacts:sankey-plus:${field.id}`, field.value);
     }
   } catch (error) {
     console.warn('Could not save the Sankey++ draft in local storage.', error);
@@ -52,12 +58,15 @@ function restoreDraft() {
   try {
     const saved = localStorage.getItem(sourceKey);
     if (saved !== null) source.value = saved;
-    const savedThreshold = localStorage.getItem(collapseThresholdKey);
-    if (savedThreshold !== null) {
-      collapseThreshold.value = savedThreshold;
-      if (!collapseThreshold.validity.valid) {
-        console.warn('Ignoring an invalid saved Sankey++ collapse threshold.');
-        collapseThreshold.value = collapseThreshold.defaultValue;
+    for (const field of collapseSettings) {
+      const value = localStorage.getItem(`artifacts:sankey-plus:${field.id}`);
+      if (value === null) continue;
+      field.value = value;
+      validateMinFlow();
+      if (!field.validity.valid) {
+        console.warn(`Ignoring an invalid saved Sankey++ setting: ${field.id}.`);
+        field.value = field.defaultValue;
+        validateMinFlow();
       }
     }
   } catch (error) {
@@ -318,8 +327,9 @@ function clearPreview() {
 }
 
 async function updatePreview(readFile) {
-  if (!collapseThreshold.reportValidity()) return;
+  if (!collapseSettings.every((field) => field.reportValidity())) return;
   const threshold = collapseThreshold.valueAsNumber;
+  const minFlow = minFlowToExpand.valueAsNumber;
   const id = ++requestId;
   const previousSource = source.value;
   clearPreview();
@@ -336,7 +346,7 @@ async function updatePreview(readFile) {
       status.textContent = 'Rendering...';
     }
     const diagram = await createSankeyDiagram(source.value, {
-      minRowHeight: 96, minColumnWidth: 160, collapseThreshold: threshold,
+      minRowHeight: 96, minColumnWidth: 160, collapseThreshold: threshold, minFlowToExpand: minFlow,
     });
     if (id !== requestId) return;
 
@@ -350,6 +360,10 @@ async function updatePreview(readFile) {
 
 source.addEventListener('input', saveDraft);
 collapseThreshold.addEventListener('input', saveDraft);
+minFlowToExpand.addEventListener('input', () => {
+  validateMinFlow();
+  saveDraft();
+});
 
 editor.addEventListener('submit', (event) => {
   event.preventDefault();

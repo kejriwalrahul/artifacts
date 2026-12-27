@@ -200,27 +200,31 @@ function formatView({ svg, width, height, layout }, controls) {
 /**
  * Prepare a Sankey diagram for repeated collapse/expand and layout.
  * @param {string} source
- * @param {{ minRowHeight?: number, minColumnWidth?: number, collapseThreshold?: number }} [options]
- *   Minimum row height and column width, and maximum direct children before a branch starts collapsed.
+ * @param {{ minRowHeight?: number, minColumnWidth?: number, collapseThreshold?: number,
+ *   minFlowToExpand?: number }} [options] Layout minimums and initial collapse thresholds.
+ *   The flow threshold is a percentage of total root outflow. Use -1 to disable either check.
  * @returns {Promise<{ initialCollapsed(): Set<string>,
  *   view(collapsed?: ReadonlySet<string>, size?: SankeySize): SankeyView,
  *   focus(id: string, size?: SankeySize): SankeyView }>}
  */
 export async function createSankeyDiagram(source, {
-  minRowHeight = 0, minColumnWidth = 0, collapseThreshold = 8,
+  minRowHeight = 0, minColumnWidth = 0, collapseThreshold = 8, minFlowToExpand = -1,
 } = {}) {
   for (const [name, value] of Object.entries({ minRowHeight, minColumnWidth })) {
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(`${name} must be a finite, non-negative number.`);
     }
   }
-  if (!Number.isSafeInteger(collapseThreshold) || collapseThreshold < 0) {
-    throw new Error('collapseThreshold must be a non-negative safe integer.');
+  if (!Number.isSafeInteger(collapseThreshold) || collapseThreshold < -1) {
+    throw new Error('collapseThreshold must be -1 or a non-negative safe integer.');
+  }
+  if (minFlowToExpand !== -1 && (!Number.isFinite(minFlowToExpand) || minFlowToExpand < 0 || minFlowToExpand > 100)) {
+    throw new Error('minFlowToExpand must be -1 or a percentage between 0 and 100.');
   }
   const definition = getDefinition(source);
   await ready;
   const { parse } = await mermaid.prepare(definition);
-  const visibility = createVisibility(parse.model, collapseThreshold);
+  const visibility = createVisibility(parse.model, collapseThreshold, minFlowToExpand);
   const options = { minRowHeight, minColumnWidth };
   let cached;
   // Collapsed and focused views reuse the full diagram's colors and scale for the same size.

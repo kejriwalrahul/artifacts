@@ -16,11 +16,14 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 `.mermaid`, or `.txt` file to render it immediately. Files are read in the
 browser and are not uploaded to a server.
 
-The demo saves the latest editor contents and valid **Auto-collapse above**
-setting in this browser and restores both on refresh, even if the draft has
-not been rendered. The threshold defaults to 8: branches with nine or more
-distinct direct children start collapsed. Change the threshold and select
-**Render diagram** to apply it.
+The demo saves the editor contents and both auto-collapse settings in this
+browser and restores them on refresh. **Auto-collapse above** defaults to 8:
+branches with nine or more distinct direct children start collapsed.
+**Min flow to expand (%)** collapses branches whose outgoing flow is strictly
+below the given percentage of the total flow leaving all root nodes. Either
+check can collapse a branch; use **-1** to disable either check independently.
+The flow check is off by default and is skipped if total root outflow is zero.
+Select **Render diagram** to apply changes.
 
 The diagram fills the preview and redraws when the window is resized or the
 device rotates, keeping the same part of the diagram in view. Diagrams grow
@@ -67,8 +70,9 @@ const view = diagram.view(new Set(['Incoming']));
 Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
 names. Omit it to use the default collapsed branches, or pass `new Set()` to
-show the full diagram. Set `collapseThreshold` in `createSankeyDiagram()`
-options to override the default of 8. It must be a non-negative safe integer.
+show the full diagram. In `createSankeyDiagram()` options, `collapseThreshold`
+is a non-negative safe integer (default 8) and `minFlowToExpand` is a percentage
+from 0 to 100. Either accepts `-1` to disable its check.
 Use `diagram.initialCollapsed()` to get a fresh, mutable copy of the default
 set for interactive toggles. Each entry in `view.controls` contains the node's
 `id`, `collapsed` state, and `bounds` as fractions of the SVG view box.
