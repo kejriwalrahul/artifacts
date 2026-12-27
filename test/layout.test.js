@@ -2,6 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
 
+test('size fits the container width and height, with minimum column width and row height', async () => {
+  const source = 'sankey\nA,B,3\nA,C,2\nB,D,3\nC,D,2';
+  const diagram = await createSankeyDiagram(source, { minRowHeight: 96, minColumnWidth: 160 });
+  const wide = diagram.view(undefined, { width: 900.7, height: 500 });
+  assert.equal(wide.width, 900);
+  assert.equal(Math.round(wide.width / wide.aspectRatio), 500);
+
+  const narrow = diagram.view(undefined, { width: 200, height: 100 });
+  assert.ok(narrow.width >= 3 * 160 && narrow.width <= 3 * 160 + 1);
+  assert.ok(narrow.width / narrow.aspectRatio >= 2 * 96);
+
+  const collapsed = diagram.view(new Set(['B', 'C']), { width: 900, height: 500 });
+  assert.ok(collapsed.width <= 900 && collapsed.width >= 2 * 160);
+  assert.equal(diagram.focus('B', { width: 700, height: 400 }).width, 700);
+  assert.throws(() => diagram.view(undefined, { width: 0, height: 10 }), /positive width/);
+});
+
 test('focused views keep direct feeders and truncate deeper inflows and unrelated outflows', async () => {
   const diagram = await createSankeyDiagram(`sankey
 Origin,Root,9

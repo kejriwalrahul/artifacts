@@ -17,10 +17,12 @@ Paste a diagram and select **Render diagram**, or choose a local `.mmd`,
 browser and are not uploaded to a server.
 
 The demo saves the latest editor contents in this browser and restores them
-on refresh, even if the draft has not been rendered. Diagrams grow taller
-when more nodes are stacked in a column. Scroll inside the preview to see
-the full diagram; on narrow screens you can also scroll horizontally rather
-than shrinking the nodes and labels.
+on refresh, even if the draft has not been rendered. The diagram is laid out
+to fill the preview, and it redraws when the window is resized or the device
+rotates, keeping the same part of the diagram in view. Diagrams grow taller
+when more nodes are stacked in a column, and keep a minimum width per column
+on narrow screens; scroll inside the preview to see the rest rather than
+shrinking the nodes and labels.
 
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to hide its outgoing links and downstream nodes that no other open
@@ -60,10 +62,14 @@ contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
 SVG view box. Controls that can focus but not toggle a branch have `focusOnly`
 set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
-To give tall diagrams more room, pass `{ minRowHeight: 96 }` as the second
-argument to `createSankeyDiagram()`, as the demo does. This sets a minimum
-layout height per visible row in the most densely stacked column.
+To keep diagrams readable, pass `{ minRowHeight: 96, minColumnWidth: 160 }` as
+the second argument to `createSankeyDiagram()`, as the demo does. These set a
+minimum layout height per visible row in the most densely stacked column, and
+a minimum width per visible column.
 Use `diagram.focus(nodeId)` to render a focused view independently of collapse state.
+Both `view()` and `focus()` accept an optional last argument, `{ width, height }`
+in CSS pixels, to lay the diagram out for a container of that size; the
+minimums above still apply, so the result can be larger and need scrolling.
 
 ### GitHub Pages
 

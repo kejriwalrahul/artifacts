@@ -13,7 +13,18 @@ const branchControls = document.querySelector('#branch-controls');
 
 let previewUrl;
 let requestId = 0;
+let current;
 const sourceKey = 'artifacts:sankey-plus:source';
+
+function measureViewport() {
+  const style = getComputedStyle(viewport);
+  const px = (value) => Number.parseFloat(value) || 0;
+  const maxHeight = px(style.maxHeight) || window.innerHeight * 0.7;
+  return {
+    width: Math.max(1, Math.floor(viewport.clientWidth - px(style.paddingLeft) - px(style.paddingRight))),
+    height: Math.max(1, Math.floor(maxHeight - px(style.paddingTop) - px(style.paddingBottom))),
+  };
+}
 
 function saveSource() {
   try {
@@ -32,17 +43,19 @@ function restoreSource() {
   }
 }
 
-function showView(diagram, collapsed = new Set(), activeId, focusId) {
+function showView(diagram, collapsed = new Set(), activeId, focusId, { keepScroll = false } = {}) {
+  viewport.hidden = false;
+  viewport.classList.toggle('is-focused', focusId !== undefined);
+  const size = measureViewport();
   const { svg, width, aspectRatio, controls } = focusId === undefined
-    ? diagram.view(collapsed) : diagram.focus(focusId);
+    ? diagram.view(collapsed, size) : diagram.focus(focusId, size);
+  current = { diagram, collapsed, focusId, size };
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
   frame.style.width = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
-  viewport.classList.toggle('is-focused', focusId !== undefined);
-  viewport.hidden = false;
 
   function redraw(nextCollapsed, nextActive, nextFocus) {
     try {
@@ -62,6 +75,7 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
       button.style[property] = `${value * 100}%`;
     }
     button.setAttribute('aria-controls', preview.id);
+    button.dataset.nodeId = id;
     if (id === activeId) focusTarget = button;
 
     if (id === focusId) {
@@ -128,13 +142,65 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
   hint.hidden = controls.length === 0;
   if (focusTarget) {
     focusTarget.focus({ preventScroll: true });
-    focusTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!keepScroll) focusTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } else if (activeId !== undefined) {
-    viewport.focus();
+    viewport.focus({ preventScroll: true });
   }
+  if (!keepScroll) rememberScroll();
 }
 
+function redrawForSize() {
+  if (!current || viewport.hidden) return;
+  const size = measureViewport();
+  if (size.width === current.size.width && size.height === current.size.height) return;
+  const anchor = scrollAnchor ?? readScrollAnchor();
+  const active = branchControls.contains(document.activeElement)
+    ? document.activeElement.dataset.nodeId : undefined;
+  try {
+    showView(current.diagram, current.collapsed, active, current.focusId, { keepScroll: true });
+  } catch (error) {
+    status.textContent = `Could not redraw diagram: ${error.message}`;
+    return;
+  }
+  viewport.scrollTo(
+    anchor.x * viewport.scrollWidth - viewport.clientWidth / 2,
+    anchor.y * viewport.scrollHeight - viewport.clientHeight / 2,
+  );
+  rememberScroll();
+}
+
+// The point at the centre of the viewport, as a fraction of the diagram. It is recorded only
+// while the viewport keeps its size, so the browser's own scroll clamping during a resize does
+// not move it.
+let scrollAnchor;
+let anchoredClient;
+function readScrollAnchor() {
+  return {
+    x: (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth,
+    y: (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight,
+  };
+}
+function rememberScroll() {
+  scrollAnchor = readScrollAnchor();
+  anchoredClient = `${viewport.clientWidth}x${viewport.clientHeight}`;
+}
+viewport.addEventListener('scroll', () => {
+  if (anchoredClient === `${viewport.clientWidth}x${viewport.clientHeight}`) rememberScroll();
+}, { passive: true });
+
+let resizeTimer;
+function scheduleResize() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(redrawForSize, 120);
+}
+new ResizeObserver(scheduleResize).observe(viewport);
+window.addEventListener('resize', scheduleResize);
+screen.orientation?.addEventListener('change', scheduleResize);
+
 function clearPreview() {
+  current = undefined;
+  scrollAnchor = undefined;
+  anchoredClient = undefined;
   viewport.scrollTo(0, 0);
   viewport.hidden = true;
   viewport.classList.remove('is-focused');
@@ -163,7 +229,7 @@ async function updatePreview(readFile) {
       }
       status.textContent = 'Rendering...';
     }
-    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 96 });
+    const diagram = await createSankeyDiagram(source.value, { minRowHeight: 96, minColumnWidth: 160 });
     if (id !== requestId) return;
 
     showView(diagram);

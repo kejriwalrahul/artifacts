@@ -57,7 +57,9 @@ function measureGrid(nodes) {
   return { rows: maxRows, columns: columns.size };
 }
 
-function layoutView(model, context, { visibility, collapsed, full, minRowHeight, focused }) {
+function layoutView(model, context, {
+  visibility, collapsed, full, minRowHeight, minColumnWidth = 0, focused, size,
+}) {
   if (focused) model = focused.model;
   const visibleModel = visibility ? {
     ...model,
@@ -69,9 +71,12 @@ function layoutView(model, context, { visibility, collapsed, full, minRowHeight,
   const { rows, columns } = measureGrid(layout.nodes);
   const height = Math.max(
     rows * minRowHeight,
-    full ? Math.ceil(full.height * rows / full.rows) : layout.height,
+    full ? Math.ceil(full.height * rows / full.rows) : size?.height ?? layout.height,
   );
-  const width = full ? Math.ceil(full.width * Math.min(columns / full.columns, 1)) : layout.width;
+  const width = Math.max(
+    columns * minColumnWidth,
+    size?.width ?? (full ? Math.ceil(full.width * Math.min(columns / full.columns, 1)) : layout.width),
+  );
   const layoutContext = {
     ...context,
     config: {
@@ -84,8 +89,20 @@ function layoutView(model, context, { visibility, collapsed, full, minRowHeight,
       },
     },
   };
-  if (full || height !== layout.height) {
+  if (full || height !== layout.height || width !== layout.width) {
     layout = sankey.layout(visibleModel, layoutContext);
+  }
+  if (size) {
+    // Labels and ribbon strokes can overhang the layout box; shrink it so the SVG fits exactly,
+    // unless a minimum row height or column width already requires scrolling.
+    const sankeyConfig = layoutContext.config.sankey;
+    const excessWidth = width === size.width ? Math.ceil(layout.bounds.width) - width : 0;
+    const excessHeight = height === size.height ? Math.ceil(layout.bounds.height) - height : 0;
+    if (excessWidth > 0 || excessHeight > 0) {
+      sankeyConfig.width = Math.max(1, width - Math.max(0, excessWidth));
+      sankeyConfig.height = Math.max(1, height - Math.max(0, excessHeight));
+      layout = sankey.layout(visibleModel, layoutContext);
+    }
   }
   const orderedContext = full ? layoutContext : {
     ...layoutContext,
@@ -188,44 +205,72 @@ function formatView({ svg, width, height, layout }, controls) {
 /**
  * Prepare a Sankey diagram for repeated collapse/expand and layout.
  * @param {string} source
- * @param {{ minRowHeight?: number }} [options] Minimum layout height per row in the tallest column.
- * @returns {Promise<{ view(collapsed?: ReadonlySet<string>): SankeyView, focus(id: string): SankeyView }>}
+ * @param {{ minRowHeight?: number, minColumnWidth?: number }} [options] Minimum layout height
+ *   per row in the tallest column, and minimum layout width per column.
+ * @returns {Promise<{ view(collapsed?: ReadonlySet<string>, size?: SankeySize): SankeyView,
+ *   focus(id: string, size?: SankeySize): SankeyView }>}
  */
-export async function createSankeyDiagram(source, { minRowHeight = 0 } = {}) {
-  if (!Number.isFinite(minRowHeight) || minRowHeight < 0) {
-    throw new Error('minRowHeight must be a finite, non-negative number.');
+export async function createSankeyDiagram(source, { minRowHeight = 0, minColumnWidth = 0 } = {}) {
+  for (const [name, value] of Object.entries({ minRowHeight, minColumnWidth })) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(`${name} must be a finite, non-negative number.`);
+    }
   }
   const definition = getDefinition(source);
   await ready;
   const { parse } = await mermaid.prepare(definition);
   const visibility = createVisibility(parse.model);
-  const expanded = drawView(definition, { minRowHeight });
-  const { layout } = expanded;
-  const full = {
-    ...measureGrid(layout.nodes),
-    width: layout.width,
-    height: layout.height,
-    nodeColors: Object.fromEntries(layout.nodes.map(({ id, fill }) => [id, fill])),
-  };
+  const options = { minRowHeight, minColumnWidth };
+  let cached;
+  // Collapsed and focused views reuse the full diagram's colors and scale for the same size.
+  function base(size) {
+    const requested = size && { width: Math.floor(size.width), height: Math.floor(size.height) };
+    if (requested && !(requested.width > 0 && requested.height > 0)) {
+      throw new Error('size must have a positive width and height.');
+    }
+    const key = requested ? `${requested.width}x${requested.height}` : '';
+    if (cached?.key === key) return cached;
+    const expanded = drawView(definition, { ...options, size: requested });
+    const { layout } = expanded;
+    cached = {
+      key,
+      size: requested,
+      expanded,
+      full: {
+        ...measureGrid(layout.nodes),
+        width: layout.width,
+        height: layout.height,
+        nodeColors: Object.fromEntries(layout.nodes.map(({ id, fill }) => [id, fill])),
+      },
+    };
+    return cached;
+  }
+  base();
 
   return {
-    view(collapsed = new Set()) {
+    view(collapsed = new Set(), size) {
+      const { expanded, full, size: requested } = base(size);
       const visible = visibility(collapsed);
-      const view = visible.linkIds.size === layout.links.length ? expanded :
-        drawView(definition, { visibility: visible, collapsed, full, minRowHeight });
+      const view = visible.linkIds.size === expanded.layout.links.length ? expanded :
+        drawView(definition, { ...options, visibility: visible, collapsed, full, size: requested });
       const branches = new Map(visible.controls.map((node) => [node.id, node]));
       return formatView(view, view.layout.nodes.map(({ id }) =>
         branches.get(id) ?? { id, collapsed: false, focusOnly: true }));
     },
-    focus(id) {
+    focus(id, size) {
+      const { full, size: requested } = base(size);
       const focused = focusModel(parse.model, id);
-      const view = drawView(definition, { focused, full, minRowHeight });
+      const view = drawView(definition, { ...options, focused, full, size: requested });
       return formatView(view, focused.model.nodes
         .filter((node) => !focused.stubs.has(node.id))
         .map((node) => ({ id: node.id, collapsed: false, focusOnly: true })));
     },
   };
 }
+
+/**
+ * @typedef {{ width: number, height: number }} SankeySize Preferred layout size in CSS pixels.
+ */
 
 /**
  * @typedef {{ svg: string, width: number, aspectRatio: number,
