@@ -2,6 +2,32 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
 
+test('focused views keep downstream flow and all feeding ancestors, with short unrelated outflows', async () => {
+  const diagram = await createSankeyDiagram(`sankey
+Root,Selected,5
+Selected,Merge,5
+Alternative,Feeder,2
+Feeder,Merge,2
+Merge,End,7
+Root,Excluded,4
+Feeder,Other,3
+Independent,Separate,1`);
+  const { svg, controls } = diagram.focus('Selected');
+  assert.deepEqual(controls.map(({ id }) => id), [
+    'Root', 'Selected', 'Merge', 'Alternative', 'Feeder', 'End',
+  ]);
+  assert.match(svg, /data-id="link:Feeder-&gt;Merge"/);
+  for (const [source, target] of [['Root', 'Excluded'], ['Feeder', 'Other']]) {
+    const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));
+    assert.ok(stub, `Expected an outflow stub from ${source}`);
+    const [, start, end] = stub[1].match(/^M([^,]+),[^C]+C.+ ([^, ]+),[^,]+$/);
+    assert.ok(Number(end) - Number(start) > 0 && Number(end) - Number(start) <= 40.01);
+  }
+  assert.doesNotMatch(svg, /data-id="(?:node:(?:Excluded|Other|Independent)|focus-stub:)/);
+  assert.match(diagram.view().svg, /data-id="node:Excluded"/);
+  assert.throws(() => diagram.focus('Missing'), /Unknown Sankey node/);
+});
+
 test('widely stacked rows have at least 36 SVG units between nodes', async () => {
   const rows = Array.from({ length: 12 }, (_, i) => `Root,Leaf ${i},1`);
   const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 96 });

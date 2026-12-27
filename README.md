@@ -29,6 +29,11 @@ collapse states. A dashed outline marks collapsed nodes. The diagram redraws
 to fit the visible branches and tries alternate node orders to reduce flow-line
 crossings between the same columns, so nodes can move as you toggle them.
 
+Press and hold a node, or use Shift+Enter, to isolate its downstream flow and
+the upstream paths that feed it, including paths that join farther downstream.
+Short ribbons show unrelated outflows without drawing their destinations.
+Select **×** to restore the previous view and its collapsed branches.
+
 ### Library API
 
 The demo uses the same browser ES module exported by this project. The
@@ -51,11 +56,13 @@ Pass plain Mermaid source beginning with the Sankey header on its own line.
 Both functions reject invalid input. `view()` takes a set of collapsed node
 names (omitting it shows the full diagram). Each entry in `view.controls`
 contains the node's `id`, `collapsed` state, and `bounds` as fractions of the
-SVG view box. The demo uses `view.width`, `view.aspectRatio`, and those bounds
+SVG view box. Controls that can focus but not toggle a branch have `focusOnly`
+set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
 To give tall diagrams more room, pass `{ minRowHeight: 96 }` as the second
 argument to `createSankeyDiagram()`, as the demo does. This sets a minimum
 layout height per visible row in the most densely stacked column.
+Use `diagram.focus(nodeId)` to render a focused view independently of collapse state.
 
 ### GitHub Pages
 

@@ -27,13 +27,16 @@ Review,Archived,11</textarea>
         </div>
       </form>
       <section aria-labelledby="preview-title">
-        <h2 id="preview-title">Preview</h2>
+        <div class="controls">
+          <h2 id="preview-title">Preview</h2>
+          <button id="reset-focus" type="button" aria-label="Reset focused view" title="Reset focused view" hidden>&times;</button>
+        </div>
         <p id="status" role="status"></p>
-        <p id="preview-hint" hidden>Click a branch node to collapse or expand its downstream flow. A dashed outline marks a collapsed node.</p>
+        <p id="preview-hint" hidden>Click a branch to collapse or expand it. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
         <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
           <div id="diagram">
             <img id="preview" alt="Rendered Sankey diagram">
-            <div id="branch-controls" role="group" aria-label="Sankey branch nodes"></div>
+            <div id="branch-controls" role="group" aria-label="Sankey nodes"></div>
           </div>
         </div>
       </section>

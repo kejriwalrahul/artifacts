@@ -10,6 +10,7 @@ const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
 const hint = document.querySelector('#preview-hint');
 const branchControls = document.querySelector('#branch-controls');
+const resetFocus = document.querySelector('#reset-focus');
 
 let previewUrl;
 let requestId = 0;
@@ -32,8 +33,9 @@ function restoreSource() {
   }
 }
 
-function showView(diagram, collapsed = new Set(), focusedId) {
-  const { svg, width, aspectRatio, controls } = diagram.view(collapsed);
+function showView(diagram, collapsed = new Set(), activeId, focusId) {
+  const { svg, width, aspectRatio, controls } = focusId === undefined
+    ? diagram.view(collapsed) : diagram.focus(focusId);
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -41,37 +43,83 @@ function showView(diagram, collapsed = new Set(), focusedId) {
   frame.style.width = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
   viewport.hidden = false;
+  resetFocus.hidden = focusId === undefined;
+  resetFocus.onclick = focusId === undefined ? null : () => redraw(collapsed, focusId);
+
+  function redraw(nextCollapsed, nextActive, nextFocus) {
+    try {
+      showView(diagram, nextCollapsed, nextActive, nextFocus);
+      status.textContent = nextFocus === undefined
+        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Short ribbons show omitted outflows.`;
+    } catch (error) {
+      status.textContent = `Could not redraw diagram: ${error.message}`;
+    }
+  }
 
   let focusTarget;
-  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, bounds }) => {
+  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, focusOnly, bounds }) => {
     const button = document.createElement('button');
     button.type = 'button';
     for (const [property, value] of Object.entries(bounds)) {
       button.style[property] = `${value * 100}%`;
     }
     button.setAttribute('aria-controls', preview.id);
-    button.setAttribute('aria-expanded', String(!isCollapsed));
-    const label = `${isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
+    if (!focusOnly) button.setAttribute('aria-expanded', String(!isCollapsed));
+    if (id === focusId) button.setAttribute('aria-current', 'true');
+    const label = `${focusOnly ? 'Focus' : isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
     button.setAttribute('aria-label', label);
-    button.title = label;
-    button.addEventListener('click', () => {
+    button.title = `${label} · Hold or Shift+Enter to focus`;
+    let press;
+    button.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, start: event.timeStamp };
+    });
+    button.addEventListener('pointermove', (event) => {
+      if (press?.pointerId === event.pointerId && Math.hypot(press.x - event.clientX, press.y - event.clientY) > 10) {
+        press = undefined;
+      }
+    });
+    for (const type of ['pointercancel', 'pointerleave']) {
+      button.addEventListener(type, (event) => {
+        if (press?.pointerId === event.pointerId) press = undefined;
+      });
+    }
+    let held = false;
+    button.addEventListener('pointerup', (event) => {
+      if (press?.pointerId !== event.pointerId) return;
+      held = event.timeStamp - press.start >= 500;
+      press = undefined;
+      if (held) redraw(collapsed, id, id);
+    });
+    button.addEventListener('contextmenu', (event) => { if (press) event.preventDefault(); });
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !event.shiftKey) return;
+      event.preventDefault();
+      if (!event.repeat) redraw(collapsed, id, id);
+    });
+    button.addEventListener('click', (event) => {
+      if (event.detail > 0 && held) {
+        held = false;
+        return;
+      }
+      if (focusOnly) {
+        redraw(collapsed, id, id);
+        return;
+      }
       const next = new Set(collapsed);
       if (isCollapsed) next.delete(id);
       else next.add(id);
-      try {
-        showView(diagram, next, id);
-        status.textContent = 'Diagram rendered.';
-      } catch (error) {
-        status.textContent = `Could not redraw diagram: ${error.message}`;
-      }
+      redraw(next, id);
     });
-    if (id === focusedId) focusTarget = button;
+    if (id === activeId) focusTarget = button;
     return button;
   }));
   hint.hidden = controls.length === 0;
   if (focusTarget) {
     focusTarget.focus({ preventScroll: true });
     focusTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  } else if (activeId !== undefined) {
+    viewport.focus();
   }
 }
 
@@ -79,6 +127,8 @@ function clearPreview() {
   viewport.scrollTo(0, 0);
   viewport.hidden = true;
   hint.hidden = true;
+  resetFocus.hidden = true;
+  resetFocus.onclick = null;
   preview.removeAttribute('src');
   branchControls.replaceChildren();
   if (previewUrl) {

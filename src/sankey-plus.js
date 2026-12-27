@@ -2,6 +2,7 @@ import sankey from '@mermaid-js/diagram-sankey';
 import { createMermaid } from 'mermaid';
 import { createVisibility } from './visibility.js';
 import { optimizeNodeOrder } from './node-order.js';
+import { focusModel } from './focus.js';
 
 const mermaid = createMermaid();
 mermaid.initialize({
@@ -56,7 +57,8 @@ function measureGrid(nodes) {
   return { rows: maxRows, columns: columns.size };
 }
 
-function layoutView(model, context, { visibility, collapsed, full, minRowHeight }) {
+function layoutView(model, context, { visibility, collapsed, full, minRowHeight, focused }) {
+  if (focused) model = focused.model;
   const visibleModel = visibility ? {
     ...model,
     nodes: model.nodes.filter(({ ast }) => visibility.nodeIds.has(ast)),
@@ -97,21 +99,37 @@ function layoutView(model, context, { visibility, collapsed, full, minRowHeight 
   };
   layout = optimizeNodeOrder(visibleModel, layout, (ordered) => sankey.layout(ordered, orderedContext));
 
-  if (!collapsed?.size) return layout;
+  if (!collapsed?.size && !focused) return layout;
   // A collapsed root can have no visible links and would otherwise draw at zero height.
   const half = rows === 1 ? 8 : Math.max(1, Math.min(layout.padding, 16)) / 2;
   const { bounds } = layout;
   let top = bounds.y;
   let bottom = bounds.y + bounds.height;
   const nodes = layout.nodes.map((node) => {
-    if (!collapsed.has(node.id) || node.y1 > node.y0) return node;
+    if ((!collapsed?.has(node.id) && !focused) || node.y1 > node.y0) return node;
     const y0 = node.y0 - half;
     const y1 = node.y1 + half;
     top = Math.min(top, y0);
     bottom = Math.max(bottom, y1);
     return { ...node, y0, y1 };
   });
-  return { ...layout, nodes, bounds: { ...bounds, y: top, height: bottom - top } };
+  const resized = { ...layout, nodes, bounds: { ...bounds, y: top, height: bottom - top } };
+  return focused ? truncateStubs(resized, focused.stubs) : resized;
+}
+
+function truncateStubs(layout, stubs) {
+  if (!stubs.size) return layout;
+  const links = layout.links.map((link) => {
+    if (!stubs.has(layout.nodes[link.target].id)) return link;
+    const { from, to } = link.path;
+    const x = from.x + Math.min(40, (to.x - from.x) / 3);
+    const end = { x, y: from.y };
+    return { ...link, path: { from, c1: from, c2: end, to: end }, targetFill: link.sourceFill };
+  });
+  const nodes = layout.nodes.filter(({ id }) => !stubs.has(id));
+  const right = Math.max(...nodes.flatMap(({ x1, label }) => [x1, label.box.x + label.box.width + 2]),
+    ...links.map(({ path }) => path.to.x));
+  return { ...layout, nodes, links, bounds: { ...layout.bounds, width: right - layout.bounds.x } };
 }
 
 function drawView(definition, options) {
@@ -157,10 +175,7 @@ function formatView({ svg, width, height, layout }, controls) {
  * Prepare a Sankey diagram for repeated collapse/expand and layout.
  * @param {string} source
  * @param {{ minRowHeight?: number }} [options] Minimum layout height per row in the tallest column.
- * @returns {Promise<{ view(collapsed?: ReadonlySet<string>): {
- *   svg: string, width: number, aspectRatio: number, controls: { id: string, collapsed: boolean,
- *     bounds: { left: number, top: number, width: number, height: number } }[]
- * } }>}
+ * @returns {Promise<{ view(collapsed?: ReadonlySet<string>): SankeyView, focus(id: string): SankeyView }>}
  */
 export async function createSankeyDiagram(source, { minRowHeight = 0 } = {}) {
   if (!Number.isFinite(minRowHeight) || minRowHeight < 0) {
@@ -184,7 +199,22 @@ export async function createSankeyDiagram(source, { minRowHeight = 0 } = {}) {
       const visible = visibility(collapsed);
       const view = visible.linkIds.size === layout.links.length ? expanded :
         drawView(definition, { visibility: visible, collapsed, full, minRowHeight });
-      return formatView(view, visible.controls);
+      const branches = new Map(visible.controls.map((node) => [node.id, node]));
+      return formatView(view, view.layout.nodes.map(({ id }) =>
+        branches.get(id) ?? { id, collapsed: false, focusOnly: true }));
+    },
+    focus(id) {
+      const focused = focusModel(parse.model, id);
+      const view = drawView(definition, { focused, full, minRowHeight });
+      return formatView(view, focused.model.nodes
+        .filter((node) => !focused.stubs.has(node.id))
+        .map((node) => ({ id: node.id, collapsed: false, focusOnly: true })));
     },
   };
 }
+
+/**
+ * @typedef {{ svg: string, width: number, aspectRatio: number,
+ *   controls: { id: string, collapsed: boolean, focusOnly?: boolean,
+ *     bounds: { left: number, top: number, width: number, height: number } }[] }} SankeyView
+ */
