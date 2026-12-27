@@ -11,7 +11,77 @@ body {
 
 main {
   width: min(100% - 2rem, 60rem);
-  margin: 2rem auto;
+  margin: 1.5rem auto 2rem;
+}
+
+.site-header {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid #d0d7de;
+  background: #fff;
+}
+
+.site-header h1 {
+  width: min(100% - 2rem, 60rem);
+  margin: 0 auto;
+  /* Keep the title clear of the corner badge. */
+  padding: 1.25rem 4.5rem 1.25rem 0;
+  font-size: clamp(1.25rem, 1rem + 1.5vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.site-tagline {
+  color: #59636e;
+  font-weight: 500;
+}
+
+.github-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  background: #1f2328;
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  transition: background-color 0.2s;
+}
+
+.github-corner svg {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  transform-origin: 50% 50%;
+  transition: transform 0.2s;
+}
+
+.github-corner:hover,
+.github-corner:focus-visible {
+  background: #0969da;
+}
+
+.github-corner:hover svg,
+.github-corner:focus-visible svg {
+  transform: rotate(-12deg) scale(1.1);
+}
+
+/* clip-path hides outlines on the link itself, so ring the icon instead. */
+.github-corner:focus-visible {
+  outline: none;
+}
+
+.github-corner:focus-visible svg {
+  border-radius: 50%;
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .github-corner,
+  .github-corner svg {
+    transition: none;
+  }
 }
 
 form,
@@ -23,7 +93,6 @@ section {
   background: #fff;
 }
 
-h1,
 h2 {
   margin: 0;
 }

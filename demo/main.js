@@ -1,4 +1,4 @@
-import { createSankeyDiagram } from 'sankey-plus';
+import { createSankeyDiagram } from 'su-sankey';
 import './style.css';
 
 const editor = document.querySelector('#editor');
@@ -25,7 +25,10 @@ let pinch;
 let suppressTouchActivation = false;
 const minZoom = 0.5;
 const maxZoom = 4;
-const sourceKey = 'artifacts:sankey-plus:source';
+const storagePrefix = 'artifacts:su-sankey:';
+// Drafts saved before the rename used this prefix; read them once as a fallback.
+const legacyStoragePrefix = 'artifacts:sankey-plus:';
+const sourceKey = 'source';
 const collapseSettings = [collapseThreshold, minFlowToExpand];
 
 function validateMinFlow() {
@@ -45,32 +48,36 @@ function measureViewport() {
 
 function saveDraft() {
   try {
-    localStorage.setItem(sourceKey, source.value);
+    localStorage.setItem(storagePrefix + sourceKey, source.value);
     for (const field of collapseSettings) {
-      if (field.validity.valid) localStorage.setItem(`artifacts:sankey-plus:${field.id}`, field.value);
+      if (field.validity.valid) localStorage.setItem(storagePrefix + field.id, field.value);
     }
   } catch (error) {
-    console.warn('Could not save the Sankey++ draft in local storage.', error);
+    console.warn('Could not save the Su-Sankey draft in local storage.', error);
   }
+}
+
+function readStored(key) {
+  return localStorage.getItem(storagePrefix + key) ?? localStorage.getItem(legacyStoragePrefix + key);
 }
 
 function restoreDraft() {
   try {
-    const saved = localStorage.getItem(sourceKey);
+    const saved = readStored(sourceKey);
     if (saved !== null) source.value = saved;
     for (const field of collapseSettings) {
-      const value = localStorage.getItem(`artifacts:sankey-plus:${field.id}`);
+      const value = readStored(field.id);
       if (value === null) continue;
       field.value = value;
       validateMinFlow();
       if (!field.validity.valid) {
-        console.warn(`Ignoring an invalid saved Sankey++ setting: ${field.id}.`);
+        console.warn(`Ignoring an invalid saved Su-Sankey setting: ${field.id}.`);
         field.value = field.defaultValue;
         validateMinFlow();
       }
     }
   } catch (error) {
-    console.warn('Could not restore the Sankey++ draft from local storage.', error);
+    console.warn('Could not restore the Su-Sankey draft from local storage.', error);
   }
 }
 

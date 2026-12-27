@@ -1,8 +1,8 @@
 # artifacts
 
-## Sankey++
+## Su-Sankey
 
-Sankey++ is a browser library for rendering and exploring Mermaid Sankey
+Su-Sankey is a browser library for rendering and exploring Mermaid Sankey
 diagrams with collapsible branches.
 
 Run the demo with Node.js 24:
@@ -55,7 +55,7 @@ The demo uses the same browser ES module exported by this project. The
 package is not published to npm.
 
 ```js
-import { createSankeyDiagram, renderSankey } from 'sankey-plus';
+import { createSankeyDiagram, renderSankey } from 'su-sankey';
 
 const source = `sankey-beta
 Incoming,Completed,12
@@ -95,6 +95,7 @@ to **GitHub Actions**. The account plan must support GitHub Pages for private
 repositories. A private repository does not by itself make its Pages site private.
 
 The Pages workflow deploys on pushes to `main` and can also be run manually
-from **Actions → Deploy Sankey++ demo**. After deployment, the demo is available
-at `https://kejriwalrahul.github.io/artifacts/`. `npm run build` writes the
-site to `dist/` with relative asset paths.
+from **Actions → Deploy Su-Sankey demo**. After deployment, the demo is available
+at `https://kejriwalrahul.github.io/artifacts/su-sankey/`; the site root
+redirects there. `npm run build` writes the demo to `dist/su-sankey/` with
+relative asset paths and copies `site/index.html` to `dist/` as the redirect.

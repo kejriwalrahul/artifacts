@@ -1,12 +1,12 @@
 {
-  "name": "sankey-plus",
+  "name": "su-sankey",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/sankey-plus.js",
+  "exports": "./src/su-sankey.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --base=./",
+    "build": "vite build --base=./ --outDir dist/su-sankey --emptyOutDir && cp site/index.html dist/index.html",
     "preview": "vite preview",
     "test": "node --test"
   },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSankeyDiagram, renderSankey } from '../src/sankey-plus.js';
+import { createSankeyDiagram, renderSankey } from '../src/su-sankey.js';
 
 function assertStub(svg, source, target, direction = 'out') {
   const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));

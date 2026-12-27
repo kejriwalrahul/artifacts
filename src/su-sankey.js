@@ -42,7 +42,7 @@ function getDefinition(source) {
  */
 export async function renderSankey(source) {
   await ready;
-  const { svg } = await mermaid.render(`sankey-plus-${++renderId}`, getDefinition(source));
+  const { svg } = await mermaid.render(`su-sankey-${++renderId}`, getDefinition(source));
   return svg;
 }
 
@@ -159,7 +159,7 @@ function truncateStubs(layout, stubs) {
 }
 
 function drawView(definition, options) {
-  const id = `sankey-plus-${++renderId}`;
+  const id = `su-sankey-${++renderId}`;
   const request = { ...options, layout: undefined };
   viewRequests.set(id, request);
   try {
