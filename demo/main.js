@@ -10,7 +10,6 @@ const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
 const hint = document.querySelector('#preview-hint');
 const branchControls = document.querySelector('#branch-controls');
-const resetFocus = document.querySelector('#reset-focus');
 
 let previewUrl;
 let requestId = 0;
@@ -42,15 +41,14 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
   previewUrl = nextUrl;
   frame.style.width = `${width}px`;
   frame.style.aspectRatio = String(aspectRatio);
+  viewport.classList.toggle('is-focused', focusId !== undefined);
   viewport.hidden = false;
-  resetFocus.hidden = focusId === undefined;
-  resetFocus.onclick = focusId === undefined ? null : () => redraw(collapsed, focusId);
 
   function redraw(nextCollapsed, nextActive, nextFocus) {
     try {
       showView(diagram, nextCollapsed, nextActive, nextFocus);
       status.textContent = nextFocus === undefined
-        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Short ribbons show omitted inflows and outflows.`;
+        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Select the × on this node to reset. Short ribbons show omitted inflows and outflows.`;
     } catch (error) {
       status.textContent = `Could not redraw diagram: ${error.message}`;
     }
@@ -64,8 +62,22 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
       button.style[property] = `${value * 100}%`;
     }
     button.setAttribute('aria-controls', preview.id);
+    if (id === activeId) focusTarget = button;
+
+    if (id === focusId) {
+      button.setAttribute('aria-current', 'true');
+      button.setAttribute('aria-label', 'Reset focused view');
+      button.title = 'Reset focused view';
+      const icon = document.createElement('span');
+      icon.className = 'focus-reset-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '×';
+      button.append(icon);
+      button.addEventListener('click', () => redraw(collapsed, id));
+      return button;
+    }
+
     if (!focusOnly) button.setAttribute('aria-expanded', String(!isCollapsed));
-    if (id === focusId) button.setAttribute('aria-current', 'true');
     const label = `${focusOnly ? 'Focus' : isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
     button.setAttribute('aria-label', label);
     button.title = `${label} · Hold or Shift+Enter to focus`;
@@ -111,7 +123,6 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
       else next.add(id);
       redraw(next, id);
     });
-    if (id === activeId) focusTarget = button;
     return button;
   }));
   hint.hidden = controls.length === 0;
@@ -126,9 +137,8 @@ function showView(diagram, collapsed = new Set(), activeId, focusId) {
 function clearPreview() {
   viewport.scrollTo(0, 0);
   viewport.hidden = true;
+  viewport.classList.remove('is-focused');
   hint.hidden = true;
-  resetFocus.hidden = true;
-  resetFocus.onclick = null;
   preview.removeAttribute('src');
   branchControls.replaceChildren();
   if (previewUrl) {
