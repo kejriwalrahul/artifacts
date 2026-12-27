@@ -106,7 +106,7 @@ button {
 .focus-reset-icon {
   position: absolute;
   top: calc(100% + 0.375rem);
-  left: 100%;
+  left: 50%;
   transform: translateX(-50%);
   display: grid;
   place-items: center;

@@ -32,8 +32,8 @@ crossings between the same columns, so nodes can move as you toggle them.
 Press and hold a node, or use Shift+Enter, to isolate its downstream flow and
 one upstream hop into any node in that subflow. Short ribbons stand in for
 deeper ancestors and unrelated outflows. A high-contrast outline marks the
-focused node. Select the **×** just below that node to restore the previous view and its
-collapsed branches.
+focused node. Select the **×** centered just below that node to restore the
+previous view and its collapsed branches.
 
 ### Library API
 
