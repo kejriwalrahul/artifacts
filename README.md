@@ -33,6 +33,15 @@ check can collapse a branch; use **-1** to disable either check independently.
 The flow check is off by default and is skipped if total root outflow is zero.
 Select **Render diagram** to apply changes.
 
+To share a snapshot, open **Save & share**, select **Create share link**, and
+copy the result. Su-Sankey compresses the Mermaid source into the URL and sends
+that URL to [da.gd](https://da.gd/) to shorten it. Fresh short links may show a
+confirmation page; use **Copy direct link** to skip it. The direct link is also
+available if shortening fails or the URL is too long. Opening either link renders
+the diagram without replacing the recipient's saved draft. Only the source is
+shared, not the editor settings. Compression is not privacy: don't share secrets
+or private information.
+
 Both tabs fill the remaining viewport, with scrolling inside the source,
 settings, and diagram instead of at page level. The diagram
 fills the preview and redraws when the window is resized or the device

@@ -1,4 +1,5 @@
 import { createSankeyDiagram } from 'su-sankey';
+import { createShareUrl, readSharedSource, shortenShareUrl } from './share.js';
 import './style.css';
 
 const editor = document.querySelector('#editor');
@@ -11,6 +12,12 @@ const sourceState = document.querySelector('#source-state');
 const clearSource = document.querySelector('#clear-source');
 const sourceUrl = document.querySelector('#source-url');
 const importUrl = document.querySelector('#import-url');
+const saveShare = document.querySelector('#save-share');
+const shareStatus = document.querySelector('#share-status');
+const shareResult = document.querySelector('#share-result');
+const shareLink = document.querySelector('#share-link');
+const copyDirectShare = document.querySelector('#copy-direct-share');
+const directShareLink = document.querySelector('#direct-share-link');
 const collapseOptions = document.querySelector('#collapse-settings');
 const collapseThreshold = document.querySelector('#collapse-threshold');
 const minFlowToExpand = document.querySelector('#min-flow-to-expand');
@@ -533,7 +540,7 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-async function updatePreview({ readSource, loadingMessage, openDiagram = false } = {}) {
+async function updatePreview({ readSource, loadingMessage, openDiagram = false, saveImportedDraft = true } = {}) {
   if (!collapseSettings.every((field) => field.reportValidity())) return;
   const threshold = collapseThreshold.valueAsNumber;
   const minFlow = minFlowToExpand.valueAsNumber;
@@ -562,7 +569,7 @@ async function updatePreview({ readSource, loadingMessage, openDiagram = false }
         return;
       }
       source.value = contents;
-      saveDraft();
+      if (saveImportedDraft) saveDraft();
     }
 
     clearPreview();
@@ -652,10 +659,77 @@ sourceUrl.addEventListener('keydown', (event) => {
   importUrl.click();
 });
 
+saveShare.addEventListener('click', async () => {
+  const contents = source.value;
+  shareResult.hidden = true;
+  directShareLink.hidden = true;
+  if (!contents.trim()) {
+    shareStatus.textContent = 'Enter a Sankey diagram before saving.';
+    return;
+  }
+  saveShare.disabled = true;
+  shareStatus.textContent = 'Creating a share link…';
+  try {
+    if (renderedDraft?.contents !== contents) await createSankeyDiagram(contents);
+    if (source.value !== contents) {
+      shareStatus.textContent = 'The source changed. Create a new link to share the current version.';
+      return;
+    }
+    const fullUrl = await createShareUrl(location.href, contents);
+    let message = 'Short link ready. da.gd may ask recipients to confirm before opening it.';
+    copyDirectShare.hidden = true;
+    try {
+      shareLink.value = await shortenShareUrl(fullUrl);
+      copyDirectShare.value = fullUrl;
+      copyDirectShare.hidden = false;
+    } catch (error) {
+      console.warn('Could not shorten the Su-Sankey URL.', error);
+      shareLink.value = fullUrl;
+      message = 'Could not shorten the link. Copy the full Su-Sankey link instead.';
+    }
+    shareResult.hidden = false;
+    shareStatus.textContent = source.value === contents ? message : `${message} Later edits are not included.`;
+  } catch (error) {
+    shareStatus.textContent = `Could not create the share link: ${error.message}`;
+  } finally {
+    saveShare.disabled = false;
+  }
+});
+
+async function copyShareLink(link) {
+  try {
+    await navigator.clipboard.writeText(link);
+    shareStatus.textContent = 'Share link copied.';
+  } catch {
+    const selection = link === shareLink.value ? shareLink : directShareLink;
+    selection.value = link;
+    selection.hidden = false;
+    selection.focus();
+    selection.select();
+    shareStatus.textContent = 'Could not copy automatically. Copy the selected link.';
+  }
+}
+
+document.querySelector('#copy-share').addEventListener('click', () => copyShareLink(shareLink.value));
+copyDirectShare.addEventListener('click', () => copyShareLink(copyDirectShare.value));
+
 document.querySelector('#open-help').addEventListener('click', () => {
   document.querySelector('#help-dialog').showModal();
 });
 
+function openSharedDiagram() {
+  const { hash } = location;
+  if (!hash.startsWith('#su=')) return false;
+  updatePreview({
+    readSource: () => readSharedSource(hash),
+    loadingMessage: 'Opening shared diagram…',
+    openDiagram: true,
+    saveImportedDraft: false,
+  });
+  return true;
+}
+
+window.addEventListener('hashchange', openSharedDiagram);
 restoreDraft();
 updateSourceState();
-if (source.value.trim()) updatePreview();
+if (!openSharedDiagram() && source.value.trim()) updatePreview();

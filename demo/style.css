@@ -409,8 +409,20 @@ textarea {
   font: inherit;
 }
 
-#import-url {
+#import-url,
+#copy-share,
+#copy-direct-share,
+#direct-share-link {
   margin-top: 0.5rem;
+}
+
+#share-options p {
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+}
+
+#share-status:empty {
+  display: none;
 }
 
 textarea {
