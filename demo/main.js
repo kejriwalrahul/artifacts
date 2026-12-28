@@ -2,10 +2,16 @@ import { createSankeyDiagram } from 'su-sankey';
 import './style.css';
 
 const editor = document.querySelector('#editor');
+const themeToggle = document.querySelector('#theme-toggle');
+const themeIcon = document.querySelector('#theme-icon');
 const tabs = [...document.querySelectorAll('.workspace-tabs [role="tab"]')];
 const [, diagramTab] = tabs;
 const diagramPanel = document.querySelector('#diagram-panel');
 const source = document.querySelector('#source');
+const clearSource = document.querySelector('#clear-source');
+const sourceUrl = document.querySelector('#source-url');
+const importUrl = document.querySelector('#import-url');
+const collapseOptions = document.querySelector('#collapse-settings');
 const collapseThreshold = document.querySelector('#collapse-threshold');
 const minFlowToExpand = document.querySelector('#min-flow-to-expand');
 const fileInput = document.querySelector('#file');
@@ -37,6 +43,33 @@ const storagePrefix = 'artifacts:su-sankey:';
 const legacyStoragePrefix = 'artifacts:sankey-plus:';
 const sourceKey = 'source';
 const collapseSettings = [collapseThreshold, minFlowToExpand];
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+let chosenTheme;
+
+function applyTheme() {
+  const dark = chosenTheme ? chosenTheme === 'dark' : systemTheme.matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeIcon.textContent = dark ? '\u2600' : '\u263e';
+}
+
+try {
+  const savedTheme = localStorage.getItem(`${storagePrefix}theme`);
+  if (savedTheme === 'dark' || savedTheme === 'light') chosenTheme = savedTheme;
+} catch (error) {
+  console.warn('Could not restore the Su-Sankey theme.', error);
+}
+applyTheme();
+systemTheme.addEventListener('change', applyTheme);
+themeToggle.addEventListener('click', () => {
+  chosenTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+  try {
+    localStorage.setItem(`${storagePrefix}theme`, chosenTheme);
+  } catch (error) {
+    console.warn('Could not save the Su-Sankey theme.', error);
+  }
+});
 
 function validateMinFlow() {
   const value = minFlowToExpand.valueAsNumber;
@@ -460,31 +493,39 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-async function updatePreview({ readFile, openDiagram = false } = {}) {
+async function updatePreview({ readSource, loadingMessage, openDiagram = false } = {}) {
   if (!collapseSettings.every((field) => field.reportValidity())) return;
   const threshold = collapseThreshold.valueAsNumber;
   const minFlow = minFlowToExpand.valueAsNumber;
   const id = ++requestId;
   const previousSource = source.value;
-  clearPreview();
-  status.textContent = readFile ? 'Reading file...' : 'Rendering...';
+  status.textContent = loadingMessage ?? 'Rendering...';
 
   try {
-    if (readFile) {
-      const contents = await readFile();
+    const contents = readSource ? await readSource() : previousSource;
+    if (readSource) {
       if (id !== requestId) return;
-      if (source.value === previousSource) {
-        source.value = contents;
-        saveDraft();
+      if (source.value !== previousSource) {
+        status.textContent = 'Source changed while importing. Your edits were kept.';
+        return;
       }
       status.textContent = 'Rendering...';
     }
-    const diagram = await createSankeyDiagram(source.value, {
+    const diagram = await createSankeyDiagram(contents, {
       minRowHeight: 144, minColumnWidth: 160, nodePadding: 56,
       collapseThreshold: threshold, minFlowToExpand: minFlow,
     });
     if (id !== requestId) return;
+    if (readSource) {
+      if (source.value !== previousSource) {
+        status.textContent = 'Source changed while importing. Your edits were kept.';
+        return;
+      }
+      source.value = contents;
+      saveDraft();
+    }
 
+    clearPreview();
     pendingDiagram = diagram;
     status.textContent = '';
     if (openDiagram && diagramPanel.hidden) selectTab(diagramTab, { focus: true });
@@ -496,6 +537,14 @@ async function updatePreview({ readFile, openDiagram = false } = {}) {
 }
 
 source.addEventListener('input', saveDraft);
+clearSource.addEventListener('click', () => {
+  ++requestId;
+  source.value = '';
+  saveDraft();
+  clearPreview();
+  status.textContent = 'Source cleared.';
+  source.focus();
+});
 collapseThreshold.addEventListener('input', saveDraft);
 minFlowToExpand.addEventListener('input', () => {
   validateMinFlow();
@@ -508,12 +557,48 @@ editor.addEventListener('submit', (event) => {
   updatePreview({ openDiagram: true });
 });
 
+editor.addEventListener('invalid', (event) => {
+  if (collapseSettings.includes(event.target)) collapseOptions.open = true;
+}, { capture: true });
+
+document.querySelector('#open-file').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   const [file] = fileInput.files;
   if (!file) return;
   fileInput.value = '';
-  updatePreview({ readFile: () => file.text(), openDiagram: true });
+  updatePreview({ readSource: () => file.text(), loadingMessage: 'Reading file...', openDiagram: true });
+});
+
+async function fetchSource(url) {
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('The link took too long to respond.', { cause: error });
+    throw new Error('Could not fetch the link. Use a public raw URL that allows cross-origin requests.', { cause: error });
+  }
+  if (!response.ok) throw new Error(`The link returned HTTP ${response.status}.`);
+  return response.text();
+}
+
+importUrl.addEventListener('click', () => {
+  const url = URL.parse(sourceUrl.value.trim());
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+    status.textContent = 'Enter a public HTTP or HTTPS URL without credentials.';
+    sourceUrl.focus();
+    return;
+  }
+  updatePreview({ readSource: () => fetchSource(url), loadingMessage: 'Importing link...', openDiagram: true });
+});
+sourceUrl.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  importUrl.click();
 });
 
 restoreDraft();
-updatePreview();
+if (source.value.trim()) updatePreview();

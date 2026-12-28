@@ -12,11 +12,15 @@ npm ci
 npm run dev
 ```
 
-Use the **Editor** tab to paste Mermaid source and set the collapse options.
-Select **Render diagram**, or choose a local `.mmd`, `.mermaid`, or `.txt` file,
-to open the result in the **Diagram** tab. Switch back to the editor without
-losing your place in the diagram. Files are read in the browser and are not
-uploaded to a server.
+Use the **Editor** tab to paste Mermaid source, adjust **Collapse settings**,
+or **Clear** the draft. Select **Render diagram**, open a local `.mmd`,
+`.mermaid`, or `.txt` file, or select **Import from link** to open the result
+in the **Diagram** tab. Link imports need a public raw file URL that permits
+cross-origin requests. Local files are read in the browser, not uploaded.
+Switch tabs without losing your place in the diagram.
+
+The header's theme toggle remembers your choice in this browser. Until you
+choose a theme, it follows your device's light or dark setting.
 
 The demo saves the editor contents and both auto-collapse settings in this
 browser and restores them on refresh. **Auto-collapse above** defaults to 8:
