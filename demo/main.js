@@ -536,7 +536,11 @@ async function updatePreview({ readSource, loadingMessage, openDiagram = false }
     }
 
     clearPreview();
-    pendingDiagram = { diagram, draft: { contents, threshold, minFlow } };
+    const draft = { contents, threshold, minFlow };
+    pendingDiagram = { diagram, draft };
+    // The source parsed and laid out, so it matches even while the Diagram tab is hidden.
+    renderedDraft = draft;
+    updateSourceState();
     status.textContent = '';
     if (openDiagram && diagramPanel.hidden) selectTab(diagramTab, { focus: true });
     else showPendingDiagram();
