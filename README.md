@@ -39,6 +39,9 @@ the **−** and **+** buttons. Select the percentage to reset zoom to 100%.
 Use one finger to scroll. Zoom is kept when the diagram redraws and resets
 when you render a new source.
 
+Hover over, tap, or tab to a flow ribbon to see its source, destination, and
+magnitude. Short ribbons still show the original endpoints.
+
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to replace its outgoing links with short ribbons and hide downstream
 nodes that no other open branch reaches. Activate a collapsed node to expand it
@@ -82,6 +85,8 @@ set for interactive toggles. Each entry in `view.controls` contains the node's
 Controls that can focus but not toggle a branch have `focusOnly`
 set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
+`view.flows` exposes each ribbon's original endpoints and magnitude, along
+with its path and stroke width in `view.viewBox` coordinates.
 To keep diagrams readable, pass `{ minRowHeight: 96, minColumnWidth: 160 }` as
 the second argument to `createSankeyDiagram()`, as the demo does. These set a
 minimum layout height per visible row in the most densely stacked column, and

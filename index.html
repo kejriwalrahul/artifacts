@@ -48,7 +48,7 @@ Review,Archived,11</textarea>
           </form>
         </section>
         <section id="diagram-panel" role="tabpanel" aria-labelledby="diagram-tab" tabindex="0" hidden>
-          <p id="preview-hint" hidden>Click a branch to collapse or expand it. Collapsed branches show short ribbons for hidden flows. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
+          <p id="preview-hint" hidden>Hover over or tap a ribbon for flow details. Click a branch to collapse or expand it. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
           <div id="zoom-controls" class="controls" role="group" aria-label="Diagram zoom" hidden>
             <button id="zoom-out" type="button" aria-label="Zoom out" aria-controls="diagram-viewport">−</button>
             <button id="zoom-reset" type="button" aria-label="Reset zoom" aria-controls="diagram-viewport">100%</button>
@@ -58,8 +58,10 @@ Review,Archived,11</textarea>
           <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
             <div id="diagram">
               <img id="preview" alt="Rendered Sankey diagram">
+              <svg id="flow-controls" role="group" aria-label="Sankey flows"></svg>
               <div id="branch-controls" role="group" aria-label="Sankey nodes"></div>
             </div>
+            <div id="flow-tooltip" aria-hidden="true" hidden></div>
           </div>
         </section>
       </div>

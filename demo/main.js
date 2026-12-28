@@ -14,6 +14,8 @@ const preview = document.querySelector('#preview');
 const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
 const hint = document.querySelector('#preview-hint');
+const flowControls = document.querySelector('#flow-controls');
+const flowTooltip = document.querySelector('#flow-tooltip');
 const branchControls = document.querySelector('#branch-controls');
 const zoomControls = document.querySelector('#zoom-controls');
 const zoomOut = document.querySelector('#zoom-out');
@@ -86,6 +88,7 @@ function restoreDraft() {
 }
 
 function updateZoom() {
+  hideFlowTooltip();
   frame.style.width = `${current.width * zoom}px`;
   const percent = Math.round(zoom * 100);
   zoomReset.textContent = `${percent}%`;
@@ -161,12 +164,72 @@ viewport.addEventListener('click', (event) => {
   }
 }, { capture: true });
 
+function hideFlowTooltip() {
+  flowTooltip.hidden = true;
+}
+
+function positionFlowTooltip(x, y) {
+  const { offsetWidth, offsetHeight } = flowTooltip;
+  const left = Math.max(8, Math.min(x + 12, document.documentElement.clientWidth - offsetWidth - 8));
+  const top = y + offsetHeight + 20 <= window.innerHeight ? y + 12 : Math.max(8, y - offsetHeight - 12);
+  flowTooltip.style.left = `${left}px`;
+  flowTooltip.style.top = `${top}px`;
+}
+
+function showFlowControls(flows, viewBox) {
+  flowControls.setAttribute('viewBox', viewBox);
+  flowControls.replaceChildren(...flows.map(({ source, target, magnitude, path, strokeWidth }) => {
+    const ribbon = document.createElementNS(flowControls.namespaceURI, 'path');
+    const { from, c1, c2, to } = path;
+    ribbon.setAttribute('d', `M${from.x},${from.y}C${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`);
+    ribbon.setAttribute('stroke-width', String(strokeWidth));
+    ribbon.setAttribute('tabindex', '0');
+    ribbon.setAttribute('role', 'img');
+    ribbon.setAttribute('aria-label', `From: ${source}; To: ${target}; Flow: ${magnitude}`);
+    const text = `From: ${source}\nTo: ${target}\nFlow: ${magnitude}`;
+    function show(x, y) {
+      flowTooltip.textContent = text;
+      flowTooltip.hidden = false;
+      positionFlowTooltip(x, y);
+    }
+    ribbon.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'touch') show(event.clientX, event.clientY);
+    });
+    ribbon.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'touch' && !flowTooltip.hidden) positionFlowTooltip(event.clientX, event.clientY);
+    });
+    ribbon.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') hideFlowTooltip();
+    });
+    ribbon.addEventListener('click', (event) => show(event.clientX, event.clientY));
+    ribbon.addEventListener('focus', () => {
+      if (!ribbon.matches(':focus-visible')) return;
+      const rect = ribbon.getBoundingClientRect();
+      const visible = viewport.getBoundingClientRect();
+      show(
+        (Math.max(visible.left, rect.left) + Math.min(visible.right, rect.right)) / 2,
+        (Math.max(visible.top, rect.top) + Math.min(visible.bottom, rect.bottom)) / 2,
+      );
+    });
+    ribbon.addEventListener('blur', hideFlowTooltip);
+    return ribbon;
+  }));
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (!flowControls.contains(event.target)) hideFlowTooltip();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') hideFlowTooltip();
+});
+window.addEventListener('scroll', hideFlowTooltip, { passive: true });
+
 function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } = {}) {
   viewport.hidden = false;
   zoomControls.hidden = false;
   viewport.classList.toggle('is-focused', focusId !== undefined);
   const size = measureViewport();
-  const { svg, width, aspectRatio, controls } = focusId === undefined
+  const { svg, width, aspectRatio, controls, flows, viewBox } = focusId === undefined
     ? diagram.view(collapsed, size) : diagram.focus(focusId, size);
   current = { diagram, collapsed, focusId, size, width };
   pinch = undefined;
@@ -176,6 +239,7 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   previewUrl = nextUrl;
   frame.style.aspectRatio = String(aspectRatio);
   updateZoom();
+  showFlowControls(flows, viewBox);
 
   function redraw(nextCollapsed, nextActive, nextFocus) {
     try {
@@ -306,6 +370,7 @@ function rememberScroll() {
   anchoredClient = `${viewport.clientWidth}x${viewport.clientHeight}`;
 }
 viewport.addEventListener('scroll', () => {
+  hideFlowTooltip();
   if (anchoredClient === `${viewport.clientWidth}x${viewport.clientHeight}`) rememberScroll();
 }, { passive: true });
 
@@ -319,6 +384,8 @@ window.addEventListener('resize', scheduleResize);
 screen.orientation?.addEventListener('change', scheduleResize);
 
 function clearPreview() {
+  hideFlowTooltip();
+  flowControls.replaceChildren();
   pendingDiagram = undefined;
   current = undefined;
   zoom = 1;
@@ -352,6 +419,7 @@ function showPendingDiagram() {
 }
 
 function selectTab(tab, { focus = false } = {}) {
+  hideFlowTooltip();
   for (const item of tabs) {
     const selected = item === tab;
     item.setAttribute('aria-selected', String(selected));

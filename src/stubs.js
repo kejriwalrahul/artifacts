@@ -10,7 +10,7 @@ export function addStubs(model, originalNodes, groups) {
     reserved.add(stub);
     stubs.add(stub);
     nodes.push({ id: stub, ast: `stub:${stub}` });
-    for (const link of omitted) links.push({ ...link, [endpoint]: stub });
+    for (const link of omitted) links.push({ ...link, [endpoint]: stub, originalLink: link });
   }
   return { model: { ...model, nodes, links }, stubs };
 }

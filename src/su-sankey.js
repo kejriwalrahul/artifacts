@@ -20,6 +20,7 @@ const ready = mermaid.registerExternalDiagrams([{
     const request = viewRequests.get(context.rootId);
     if (!request) return sankey.layout(model, context);
     request.layout = layoutView(model, context, request);
+    request.modelLinks = (request.visible?.model ?? model).links;
     return request.layout;
   },
 }], { replace: true });
@@ -168,19 +169,24 @@ function drawView(definition, options) {
     if (!layout || ![width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
       throw new Error('Mermaid did not return valid diagram bounds.');
     }
-    return { svg, width, height, layout };
+    return { svg, width, height, layout, modelLinks: request.modelLinks };
   } finally {
     viewRequests.delete(id);
   }
 }
 
-function formatView({ svg, width, height, layout }, controls) {
+function formatView({ svg, width, height, layout, modelLinks }, controls) {
   const { x, y } = layout.bounds;
   const nodes = new Map(layout.nodes.map((node) => [node.id, node]));
   return {
     svg,
     width,
     aspectRatio: width / height,
+    viewBox: `${x} ${y} ${width} ${height}`,
+    flows: layout.links.map(({ index, path, strokeWidth }) => {
+      const link = modelLinks[index].originalLink ?? modelLinks[index];
+      return { source: link.source, target: link.target, magnitude: link.flow, path, strokeWidth };
+    }),
     controls: controls.map((control) => {
       const node = nodes.get(control.id);
       if (!node) throw new Error(`Mermaid did not render the node "${control.id}".`);
@@ -279,7 +285,13 @@ export async function createSankeyDiagram(source, {
  */
 
 /**
- * @typedef {{ svg: string, width: number, aspectRatio: number,
+ * @typedef {{ x: number, y: number }} SankeyPoint
+ */
+
+/**
+ * @typedef {{ svg: string, width: number, aspectRatio: number, viewBox: string,
+ *   flows: { source: string, target: string, magnitude: number, strokeWidth: number,
+ *     path: { from: SankeyPoint, c1: SankeyPoint, c2: SankeyPoint, to: SankeyPoint } }[],
  *   controls: { id: string, collapsed: boolean, focusOnly?: boolean,
  *     bounds: { left: number, top: number, width: number, height: number } }[] }} SankeyView
  */

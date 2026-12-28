@@ -43,7 +43,7 @@ Merge,End,7
 Root,Excluded,4
 Feeder,Other,3
 Independent,Separate,1`);
-  const { svg, controls } = diagram.focus('Selected');
+  const { svg, controls, flows } = diagram.focus('Selected');
   assert.deepEqual(controls.map(({ id }) => id), [
     'Root', 'Selected', 'Merge', 'Feeder', 'End',
   ]);
@@ -54,9 +54,27 @@ Independent,Separate,1`);
   ]) {
     assertStub(svg, source, target, direction);
   }
+  assert.equal(flows.find(({ source, target }) => source === 'Origin' && target === 'Root').magnitude, 9);
+  assert.equal(flows.find(({ source, target }) => source === 'Root' && target === 'Excluded').magnitude, 4);
+  assert.ok(flows.every(({ source, target }) => source !== 'Remote' && target !== 'Separate'));
   assert.doesNotMatch(svg, /data-id="(?:node:(?:Origin|Remote|Alternative|Excluded|Other|Independent)|link:Remote|stub:)/);
   assert.match(diagram.view().svg, /data-id="node:Excluded"/);
   assert.throws(() => diagram.focus('Missing'), /Unknown Sankey node/);
+});
+
+test('flow geometry identifies each ribbon and preserves its original magnitude after collapse', async () => {
+  const diagram = await createSankeyDiagram('sankey\nA & B,C,1.005\nA & B,C,2\nC,D,3.005');
+  for (const collapsed of [new Set(), new Set(['A & B'])]) {
+    const { svg, viewBox, flows } = diagram.view(collapsed);
+    assert.equal(viewBox, svg.match(/viewBox="([^"]+)"/)[1]);
+    assert.deepEqual(flows.map(({ source, target, magnitude }) => [source, target, magnitude]),
+      collapsed.size ? [['A & B', 'C', 1.005], ['A & B', 'C', 2]] :
+        [['A & B', 'C', 1.005], ['A & B', 'C', 2], ['C', 'D', 3.005]]);
+    for (const { path: { from, to }, strokeWidth } of flows) {
+      assert.ok(strokeWidth > 0);
+      if (collapsed.size) assert.ok(to.y === from.y && to.x - from.x <= 40);
+    }
+  }
 });
 
 test('widely stacked rows have at least 36 SVG units between nodes', async () => {
