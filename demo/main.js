@@ -24,9 +24,8 @@ const flowTooltip = document.querySelector('#flow-tooltip');
 const branchControls = document.querySelector('#branch-controls');
 const zoomControls = document.querySelector('#zoom-controls');
 const scaleLabel = document.querySelector('#scale-label');
-const zoomOut = document.querySelector('#zoom-out');
-const zoomReset = document.querySelector('#zoom-reset');
-const zoomIn = document.querySelector('#zoom-in');
+const scaleSlider = document.querySelector('#diagram-scale');
+const scaleValue = document.querySelector('#scale-value');
 
 let previewUrl;
 let requestId = 0;
@@ -38,8 +37,6 @@ let heightScale = 1;
 let pinch;
 let tooltipOwner;
 let suppressTouchActivation = false;
-const minScale = 0.5;
-const maxScale = 4;
 const touchControls = window.matchMedia('(pointer: coarse)');
 const storagePrefix = 'artifacts:su-sankey:';
 // Drafts saved before the rename used this prefix; read them once as a fallback.
@@ -134,26 +131,32 @@ function restoreDraft() {
   }
 }
 
-function controlScale() {
-  return touchControls.matches ? zoom : heightScale;
+function updateArtwork(stretch) {
+  if (current.artworkStretch === stretch) return;
+  // Counter-scale each label around its own center while its position follows the diagram.
+  current.labelStyle.textContent = stretch === 1 ? '' :
+    `.node-labels > * { transform-box: fill-box; transform-origin: center; transform: scaleY(${1 / stretch}); }`;
+  const svg = new XMLSerializer().serializeToString(current.artwork);
+  const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  preview.src = nextUrl;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = nextUrl;
+  current.artworkStretch = stretch;
 }
 
 function updateScale() {
   hideFlowTooltip();
+  const touch = touchControls.matches;
+  const stretch = touch ? 1 : heightScale;
   const width = current.width * zoom;
   frame.style.width = `${width}px`;
-  frame.style.height = `${width / current.aspectRatio * (touchControls.matches ? 1 : heightScale)}px`;
-  const scale = controlScale();
-  const percent = Math.round(scale * 100);
-  const touch = touchControls.matches;
+  frame.style.height = `${width / current.aspectRatio * stretch}px`;
+  updateArtwork(stretch);
+  const scale = (touch ? zoom : heightScale).toFixed(2);
   scaleLabel.textContent = touch ? 'Zoom' : 'Height scale';
-  zoomControls.setAttribute('aria-label', touch ? 'Diagram zoom' : 'Diagram height scale');
-  zoomReset.textContent = `${percent}%`;
-  zoomReset.setAttribute('aria-label', `Reset ${touch ? 'zoom' : 'height scale'} (currently ${percent}%)`);
-  zoomOut.setAttribute('aria-label', touch ? 'Zoom out' : 'Decrease diagram height');
-  zoomIn.setAttribute('aria-label', touch ? 'Zoom in' : 'Increase diagram height');
-  zoomOut.disabled = scale === minScale;
-  zoomIn.disabled = scale === maxScale;
+  scaleSlider.value = scale;
+  scaleSlider.setAttribute('aria-valuetext', `${Number(scale)} times`);
+  scaleValue.textContent = `${scale}\u00d7`;
 }
 
 function zoomAnchor(x, y) {
@@ -178,19 +181,11 @@ function updateScaleFromCenter() {
   updateScaleAt(rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2);
 }
 
-function clampScale(scale) {
-  return Math.min(maxScale, Math.max(minScale, scale));
-}
-
-function setControlScale(scale) {
-  if (touchControls.matches) zoom = clampScale(scale);
-  else heightScale = clampScale(scale);
+scaleSlider.addEventListener('input', () => {
+  if (touchControls.matches) zoom = scaleSlider.valueAsNumber;
+  else heightScale = scaleSlider.valueAsNumber;
   updateScaleFromCenter();
-}
-
-zoomOut.addEventListener('click', () => setControlScale(controlScale() - 0.25));
-zoomReset.addEventListener('click', () => setControlScale(1));
-zoomIn.addEventListener('click', () => setControlScale(controlScale() + 0.25));
+});
 touchControls.addEventListener('change', updateScaleFromCenter);
 
 function pinchTouches(event) {
@@ -223,7 +218,7 @@ viewport.addEventListener('touchmove', (event) => {
   const touches = pinchTouches(event);
   if (!pinch || touches.length !== 2) return;
   const { x, y, distance } = pinchGeometry(touches);
-  zoom = clampScale(pinch.zoom * distance / pinch.distance);
+  zoom = Math.min(Number(scaleSlider.max), Math.max(Number(scaleSlider.min), pinch.zoom * distance / pinch.distance));
   updateScaleAt(x, y, pinch.anchor);
 }, { passive: false });
 
@@ -320,12 +315,10 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   }
   // Stretch the image and the hit targets against the same viewBox.
   artwork.setAttribute('preserveAspectRatio', 'none');
-  current = { diagram, collapsed, focusId, size, width, aspectRatio };
+  const labelStyle = artwork.ownerDocument.createElementNS(artwork.namespaceURI, 'style');
+  artwork.append(labelStyle);
+  current = { diagram, collapsed, focusId, size, width, aspectRatio, artwork, labelStyle };
   pinch = undefined;
-  const nextUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(artwork)], { type: 'image/svg+xml' }));
-  preview.src = nextUrl;
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = nextUrl;
   updateScale();
   showFlowControls(flows, viewBox);
 

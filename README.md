@@ -41,11 +41,11 @@ the minimum diagram height at 144 pixels per node at 100% scale. Diagrams also
 keep a minimum width per column on narrow screens; scroll inside the preview
 to see the rest rather than shrinking the nodes and labels.
 
-On desktop, use **−** and **+** to shrink or stretch the diagram vertically
-without changing its width. On touch devices, the buttons zoom both dimensions,
-or you can pinch around the point you want to zoom into. Select the percentage
-to reset to 100%. The scale is kept when the diagram redraws and resets when
-you render a new source.
+Use the **0.5×–1.5×** slider above the diagram. On desktop, it changes only
+the height and keeps the labels at their original proportions. On touch
+devices, the slider and pinch gesture zoom both dimensions. Set the slider
+to **1.00×** for the original size. The scale is kept when the diagram redraws
+and resets when you render a new source.
 
 Hover over, tap, or tab to a flow ribbon to see its source, destination, and
 magnitude. Short ribbons still show the original endpoints.
