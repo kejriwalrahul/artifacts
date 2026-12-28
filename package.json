@@ -1,20 +1,12 @@
 {
-  "name": "su-sankey",
-  "version": "0.1.0",
+  "name": "artifacts",
   "private": true,
   "type": "module",
-  "exports": "./src/su-sankey.js",
+  "workspaces": [
+    "su-sankey"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build --base=./ --outDir dist/su-sankey --emptyOutDir && cp site/index.html dist/index.html",
-    "preview": "vite preview",
-    "test": "node --test"
-  },
-  "dependencies": {
-    "@mermaid-js/diagram-sankey": "13.0.0",
-    "mermaid": "13.0.0"
-  },
-  "devDependencies": {
-    "vite": "8.4.6"
+    "build": "node scripts/build.js",
+    "test": "npm test --workspaces --if-present"
   }
 }

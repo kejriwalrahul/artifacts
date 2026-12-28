@@ -1,4 +1,4 @@
-name: Deploy Su-Sankey demo
+name: Deploy artifacts
 
 on:
   push:

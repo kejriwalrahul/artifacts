@@ -1,0 +1,20 @@
+{
+  "name": "su-sankey",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/su-sankey.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./ --outDir ../dist/su-sankey --emptyOutDir",
+    "preview": "vite preview --outDir ../dist/su-sankey",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mermaid-js/diagram-sankey": "13.0.0",
+    "mermaid": "13.0.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}
