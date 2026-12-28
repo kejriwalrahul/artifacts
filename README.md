@@ -22,7 +22,8 @@ An outlined circle means the source or settings have not been rendered; a
 filled circle means they match the diagram. Select **i** in the header for help.
 
 The header's theme toggle remembers your choice in this browser. Until you
-choose a theme, it follows your device's light or dark setting.
+choose a theme, it follows your device's light or dark setting. The diagram
+updates immediately to match without resetting its scale or selected branches.
 
 The demo saves the editor contents and both auto-collapse settings in this
 browser and restores them on refresh. **Auto-collapse above** defaults to 8:

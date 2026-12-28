@@ -57,6 +57,7 @@ function applyTheme() {
   const dark = chosenTheme ? chosenTheme === 'dark' : systemTheme.matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   themeToggle.setAttribute('aria-checked', String(dark));
+  if (current) updateArtwork(current.artworkStretch);
 }
 
 try {
@@ -139,16 +140,38 @@ function restoreDraft() {
 }
 
 function updateArtwork(stretch) {
-  if (current.artworkStretch === stretch) return;
+  const theme = document.documentElement.dataset.theme;
+  if (current.artworkStretch === stretch && current.artworkTheme === theme) return;
+  if (current.artworkTheme !== theme) {
+    const labels = current.artwork.querySelector('.node-labels');
+    const links = current.artwork.querySelector('.links');
+    if (labels && links) {
+      if (theme === 'dark') links.after(labels);
+      else links.before(labels);
+    }
+  }
   // Counter-scale each label around its own center while its position follows the diagram.
-  current.labelStyle.textContent = stretch === 1 ? '' :
-    `.node-labels > * { transform-box: fill-box; transform-origin: center; transform: scaleY(${1 / stretch}); }`;
+  current.artworkStyle.textContent = [
+    stretch === 1 ? '' :
+      `.node-labels > * { transform-box: fill-box; transform-origin: center; transform: scaleY(${1 / stretch}); }`,
+    theme === 'dark' ? `
+      .links { stroke-opacity: 0.75; }
+      .links > .link { mix-blend-mode: normal !important; }
+      .node-labels { fill: #f5f5f5; }
+      .node-labels > * {
+        stroke: #141414;
+        stroke-width: 3px;
+        stroke-linejoin: round;
+        paint-order: stroke;
+      }` : '',
+  ].join('\n');
   const svg = new XMLSerializer().serializeToString(current.artwork);
   const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
   current.artworkStretch = stretch;
+  current.artworkTheme = theme;
 }
 
 function updateScale() {
@@ -322,9 +345,9 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   }
   // Stretch the image and the hit targets against the same viewBox.
   artwork.setAttribute('preserveAspectRatio', 'none');
-  const labelStyle = artwork.ownerDocument.createElementNS(artwork.namespaceURI, 'style');
-  artwork.append(labelStyle);
-  current = { diagram, collapsed, focusId, size, width, aspectRatio, artwork, labelStyle };
+  const artworkStyle = artwork.ownerDocument.createElementNS(artwork.namespaceURI, 'style');
+  artwork.append(artworkStyle);
+  current = { diagram, collapsed, focusId, size, width, aspectRatio, artwork, artworkStyle };
   pinch = undefined;
   updateScale();
   showFlowControls(flows, viewBox);
