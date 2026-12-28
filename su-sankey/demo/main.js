@@ -18,9 +18,6 @@ const shareResult = document.querySelector('#share-result');
 const shareLink = document.querySelector('#share-link');
 const copyDirectShare = document.querySelector('#copy-direct-share');
 const directShareLink = document.querySelector('#direct-share-link');
-const collapseOptions = document.querySelector('#collapse-settings');
-const collapseThreshold = document.querySelector('#collapse-threshold');
-const minFlowToExpand = document.querySelector('#min-flow-to-expand');
 const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
@@ -49,7 +46,8 @@ const storagePrefix = 'artifacts:su-sankey:';
 // Drafts saved before the rename used this prefix; read them once as a fallback.
 const legacyStoragePrefix = 'artifacts:sankey-plus:';
 const sourceKey = 'source';
-const collapseSettings = [collapseThreshold, minFlowToExpand];
+// Settings from the removed manual collapse controls; cleared from storage on load.
+const retiredKeys = ['collapse-threshold', 'min-flow-to-expand'];
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 let chosenTheme;
 
@@ -78,11 +76,6 @@ themeToggle.addEventListener('click', () => {
   }
 });
 
-function validateMinFlow() {
-  const value = minFlowToExpand.valueAsNumber;
-  minFlowToExpand.setCustomValidity(value > -1 && value < 0 ? 'Enter -1 or a percentage from 0 to 100.' : '');
-}
-
 function measureViewport() {
   const style = getComputedStyle(viewport);
   const px = (value) => Number.parseFloat(value) || 0;
@@ -94,10 +87,8 @@ function measureViewport() {
 
 function updateSourceState() {
   const synced = renderedDraft !== undefined &&
-    source.value === renderedDraft.contents &&
-    collapseThreshold.valueAsNumber === renderedDraft.threshold &&
-    minFlowToExpand.valueAsNumber === renderedDraft.minFlow;
-  const label = synced ? 'Source and settings match the diagram' : 'Source or settings not rendered';
+    source.value === renderedDraft.contents;
+  const label = synced ? 'Source matches the diagram' : 'Source not rendered';
   sourceState.toggleAttribute('data-synced', synced);
   sourceState.setAttribute('aria-label', label);
   sourceState.title = label;
@@ -107,9 +98,6 @@ function saveDraft() {
   updateSourceState();
   try {
     localStorage.setItem(storagePrefix + sourceKey, source.value);
-    for (const field of collapseSettings) {
-      if (field.validity.valid) localStorage.setItem(storagePrefix + field.id, field.value);
-    }
   } catch (error) {
     console.warn('Could not save the Su-Sankey draft in local storage.', error);
   }
@@ -123,16 +111,9 @@ function restoreDraft() {
   try {
     const saved = readStored(sourceKey);
     if (saved !== null) source.value = saved;
-    for (const field of collapseSettings) {
-      const value = readStored(field.id);
-      if (value === null) continue;
-      field.value = value;
-      validateMinFlow();
-      if (!field.validity.valid) {
-        console.warn(`Ignoring an invalid saved Su-Sankey setting: ${field.id}.`);
-        field.value = field.defaultValue;
-        validateMinFlow();
-      }
+    for (const key of retiredKeys) {
+      localStorage.removeItem(storagePrefix + key);
+      localStorage.removeItem(legacyStoragePrefix + key);
     }
   } catch (error) {
     console.warn('Could not restore the Su-Sankey draft from local storage.', error);
@@ -564,9 +545,6 @@ for (const [index, tab] of tabs.entries()) {
 }
 
 async function updatePreview({ readSource, loadingMessage, openDiagram = false, saveImportedDraft = true } = {}) {
-  if (!collapseSettings.every((field) => field.reportValidity())) return;
-  const threshold = collapseThreshold.valueAsNumber;
-  const minFlow = minFlowToExpand.valueAsNumber;
   const id = ++requestId;
   const previousSource = source.value;
   status.textContent = loadingMessage ?? 'Rendering...';
@@ -583,7 +561,6 @@ async function updatePreview({ readSource, loadingMessage, openDiagram = false, 
     }
     const diagram = await createSankeyDiagram(contents, {
       minRowHeight: 144, minColumnWidth: 160, nodePadding: 56,
-      collapseThreshold: threshold, minFlowToExpand: minFlow,
     });
     if (id !== requestId) return;
     if (readSource) {
@@ -596,7 +573,7 @@ async function updatePreview({ readSource, loadingMessage, openDiagram = false, 
     }
 
     clearPreview();
-    const draft = { contents, threshold, minFlow };
+    const draft = { contents };
     pendingDiagram = { diagram, draft };
     // The source parsed and laid out, so it matches even while the Diagram tab is hidden.
     renderedDraft = draft;
@@ -619,21 +596,12 @@ clearSource.addEventListener('click', () => {
   status.textContent = '';
   source.focus();
 });
-collapseThreshold.addEventListener('input', saveDraft);
-minFlowToExpand.addEventListener('input', () => {
-  validateMinFlow();
-  saveDraft();
-});
 
 editor.addEventListener('submit', (event) => {
   event.preventDefault();
   saveDraft();
   updatePreview({ openDiagram: true });
 });
-
-editor.addEventListener('invalid', (event) => {
-  if (collapseSettings.includes(event.target)) collapseOptions.open = true;
-}, { capture: true });
 
 document.querySelector('#open-file').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {

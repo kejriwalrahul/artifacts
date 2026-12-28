@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSankeyDiagram, renderSankey } from '../src/su-sankey.js';
+import { columnSizes, createVisibility } from '../src/visibility.js';
 
 function assertStub(svg, source, target, direction = 'out') {
   const stub = svg.match(new RegExp(`data-id="link:${source}-&gt;${target}"[^>]*><path d="([^"]+)"`));
@@ -171,66 +172,59 @@ test('a collapsed root has outgoing stubs and an expand target', async () => {
   assert.ok(reopened.controls.find(({ id }) => id === 'Branch').collapsed);
 });
 
-test('only branches with more than eight distinct direct children start collapsed by default', async () => {
-  const diagram = await createSankeyDiagram([
-    'sankey', 'Eight,E0,1',
-    ...Array.from({ length: 8 }, (_, i) => `Eight,E${i},1`),
-    ...Array.from({ length: 9 }, (_, i) => `Nine,N${i},1\nN0,T${i},1`),
-  ].join('\n'));
-  const collapsed = diagram.initialCollapsed();
-  assert.deepEqual(collapsed, new Set(['Nine', 'N0']));
-  const initial = diagram.view();
-  assert.equal(initial.controls.find(({ id }) => id === 'Eight').collapsed, false);
-  assert.equal(initial.controls.find(({ id }) => id === 'Nine').collapsed, true);
-  assert.doesNotMatch(initial.svg, /data-id="node:N\d/);
-  assertStub(initial.svg, 'Nine', 'N0');
-
-  collapsed.delete('Nine');
-  const reopened = diagram.view(collapsed);
-  assert.equal(reopened.controls.find(({ id }) => id === 'Nine').collapsed, false);
-  assert.equal(reopened.controls.find(({ id }) => id === 'N0').collapsed, true);
-  assert.doesNotMatch(reopened.svg, /data-id="node:T\d/);
-  assert.match(diagram.view(new Set()).svg, /data-id="node:T8"/);
-  assert.equal(diagram.view().controls.find(({ id }) => id === 'Nine').collapsed, true);
+test('fans of tiny flows start collapsed while major and readable branches stay open', async () => {
+  const diagram = await createSankeyDiagram(`sankey
+Root,Big,95
+Root,Fan,2
+Root,Pair,3
+Big,B0,47.5
+Big,B1,47.5
+${['F0', 'F1', 'F2', 'F3'].map((id) => `Fan,${id},0.5`).join('\n')}
+Pair,P0,1.5
+Pair,P1,1.5`);
+  assert.deepEqual(diagram.initialCollapsed(), new Set(['Fan']));
+  assertStub(diagram.view().svg, 'Fan', 'F0');
+  assert.match(diagram.view().svg, /data-id="node:P1"/);
 });
 
-test('a custom collapse threshold overrides the default', async () => {
-  const source = 'sankey\nRoot,A,1\nRoot,B,1\nA,End,1';
-  const diagram = await createSankeyDiagram(source, { collapseThreshold: 1 });
-  assert.deepEqual(diagram.initialCollapsed(), new Set(['Root']));
-  assertStub(diagram.view().svg, 'Root', 'A');
+test('crowded columns collapse the branch that clears the most clutter per unit of flow', async () => {
+  const source = `sankey
+Root,Main,85
+Root,X,6
+Root,Y,9
+Main,M1,85
+X,X1,3
+X,X2,3
+Y,Y1,4.5
+Y,Y2,4.5`;
+  // The last column holds M1, X1, X2, Y1 and Y2; collapsing X fits four per column for less flow.
+  const crowded = await createSankeyDiagram(source, { autoCollapseTarget: 4 });
+  assert.deepEqual(crowded.initialCollapsed(), new Set(['X']));
+  const roomy = await createSankeyDiagram(source);
+  assert.deepEqual(roomy.initialCollapsed(), new Set());
+});
 
-  const zero = await createSankeyDiagram(source, { collapseThreshold: 0 });
-  assert.deepEqual(zero.initialCollapsed(), new Set(['Root', 'A']));
-  for (const collapseThreshold of [-2, 1.5, Infinity]) {
-    await assert.rejects(createSankeyDiagram(source, { collapseThreshold }), /collapseThreshold/);
+test('auto-collapse column counts match the renderer, including stubs for collapsed branches', async () => {
+  const rows = ['A,B,3', 'A,C,2', 'B,D,1', 'B,E,1', 'B,F,1', 'C,G,2', 'G,H,1', 'G,I,1', 'J,K,4'];
+  const diagram = await createSankeyDiagram(`sankey\n${rows.join('\n')}`, { minRowHeight: 100 });
+  const links = rows.map((row) => {
+    const [source, target, flow] = row.split(',');
+    return { source, target, flow: Number(flow) };
+  });
+  const nodes = [...new Set(links.flatMap(({ source, target }) => [source, target]))].map((id) => ({ id }));
+  const visibility = createVisibility({ nodes, links });
+  for (const collapsed of [[], ['B'], ['C'], ['G'], ['A'], ['B', 'G']]) {
+    const set = new Set(collapsed);
+    const view = diagram.view(set, { width: 800, height: 1 });
+    const height = view.width / view.aspectRatio;
+    assert.equal(Math.round(height / 100), Math.max(...columnSizes(visibility.view(set).model)), collapsed.join());
   }
 });
 
-test('minimum flow uses outgoing weights as a share of total root outflow', async () => {
-  const source = `sankey
-Root,Small,31
-Root,Exact,29
-Other,Large,40
-Small,A,2
-Small,B,3
-Exact,C,29
-Large,D,40`;
-  const flowOnly = await createSankeyDiagram(source, { collapseThreshold: -1, minFlowToExpand: 29 });
-  assert.deepEqual(flowOnly.initialCollapsed(), new Set(['Small']));
-  assertStub(flowOnly.view().svg, 'Small', 'A');
-
-  const combined = await createSankeyDiagram(source, { collapseThreshold: 1, minFlowToExpand: 29 });
-  assert.deepEqual(combined.initialCollapsed(), new Set(['Root', 'Small']));
-  const neither = await createSankeyDiagram(source, { collapseThreshold: -1, minFlowToExpand: -1 });
-  assert.deepEqual(neither.initialCollapsed(), new Set());
-});
-
-test('the flow threshold ignores zero total root flow and rejects invalid percentages', async () => {
-  const source = 'sankey\nRoot,Leaf,0';
-  const diagram = await createSankeyDiagram(source, { minFlowToExpand: 12.5 });
+test('auto-collapse skips zero total root flow and rejects invalid targets', async () => {
+  const diagram = await createSankeyDiagram('sankey\nRoot,Leaf,0');
   assert.deepEqual(diagram.initialCollapsed(), new Set());
-  for (const minFlowToExpand of [-0.5, 100.01, Infinity]) {
-    await assert.rejects(createSankeyDiagram(source, { minFlowToExpand }), /minFlowToExpand/);
+  for (const autoCollapseTarget of [0, 1.5, Infinity]) {
+    await assert.rejects(createSankeyDiagram('sankey\nA,B,1', { autoCollapseTarget }), /autoCollapseTarget/);
   }
 });
