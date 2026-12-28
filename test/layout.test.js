@@ -87,16 +87,18 @@ test('node totals count original links once and do not change with visibility', 
   assert.deepEqual({ inflow, outflow }, { inflow: 1, outflow: 0 });
 });
 
-test('widely stacked rows have at least 36 SVG units between nodes', async () => {
+test('diagram height follows the densest layer with at least 56 SVG units between stacked nodes', async () => {
   const rows = Array.from({ length: 12 }, (_, i) => `Root,Leaf ${i},1`);
-  const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 96 });
-  const leaves = [...diagram.view(new Set()).svg.matchAll(
+  const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 144, nodePadding: 56 });
+  const view = diagram.view(new Set(), { width: 900, height: 500 });
+  assert.ok(view.width / view.aspectRatio >= 12 * 144);
+  const leaves = [...view.svg.matchAll(
     /data-id="node:Leaf \d+"[^>]*transform="translate\([^,]+,([^)]+)\)"><rect width="[^"]+" height="([^"]+)"/g,
   )].map(([, y, height]) => ({ y: Number(y), height: Number(height) }))
     .sort((a, b) => a.y - b.y);
   assert.equal(leaves.length, 12);
   for (let i = 1; i < leaves.length; i++) {
-    assert.ok(leaves[i].y - leaves[i - 1].y - leaves[i - 1].height >= 36);
+    assert.ok(leaves[i].y - leaves[i - 1].y - leaves[i - 1].height >= 56);
   }
 });
 

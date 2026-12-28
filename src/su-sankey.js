@@ -59,9 +59,12 @@ function measureGrid(nodes) {
 }
 
 function layoutView(model, context, {
-  visible, collapsed, full, minRowHeight, minColumnWidth = 0, size,
+  visible, collapsed, full, minRowHeight, minColumnWidth = 0, nodePadding, size,
 }) {
   const visibleModel = visible?.model ?? model;
+  if (nodePadding !== undefined) {
+    context = { ...context, config: { ...context.config, sankey: { ...context.config.sankey, nodePadding } } };
+  }
 
   let layout = sankey.layout(visibleModel, context);
   const { rows, columns } = measureGrid(layout.nodes);
@@ -207,7 +210,7 @@ function formatView({ svg, width, height, layout, modelLinks }, controls, totals
 /**
  * Prepare a Sankey diagram for repeated collapse/expand and layout.
  * @param {string} source
- * @param {{ minRowHeight?: number, minColumnWidth?: number, collapseThreshold?: number,
+ * @param {{ minRowHeight?: number, minColumnWidth?: number, nodePadding?: number, collapseThreshold?: number,
  *   minFlowToExpand?: number }} [options] Layout minimums and initial collapse thresholds.
  *   The flow threshold is a percentage of total root outflow. Use -1 to disable either check.
  * @returns {Promise<{ initialCollapsed(): Set<string>,
@@ -215,11 +218,14 @@ function formatView({ svg, width, height, layout, modelLinks }, controls, totals
  *   focus(id: string, size?: SankeySize): SankeyView }>}
  */
 export async function createSankeyDiagram(source, {
-  minRowHeight = 0, minColumnWidth = 0, collapseThreshold = 8, minFlowToExpand = -1,
+  minRowHeight = 0, minColumnWidth = 0, nodePadding, collapseThreshold = 8, minFlowToExpand = -1,
 } = {}) {
   for (const [name, value] of Object.entries({ minRowHeight, minColumnWidth })) {
     if (!Number.isFinite(value) || value < 0) {
       throw new Error(`${name} must be a finite, non-negative number.`);
+    }
+    if (nodePadding !== undefined && (!Number.isFinite(nodePadding) || nodePadding < 0)) {
+      throw new Error('nodePadding must be a finite, non-negative number.');
     }
   }
   if (!Number.isSafeInteger(collapseThreshold) || collapseThreshold < -1) {
@@ -237,7 +243,7 @@ export async function createSankeyDiagram(source, {
     totals.get(target).inflow += flow;
   }
   const visibility = createVisibility(parse.model, collapseThreshold, minFlowToExpand);
-  const options = { minRowHeight, minColumnWidth };
+  const options = { minRowHeight, minColumnWidth, nodePadding };
   let cached;
   // Collapsed and focused views reuse the full diagram's colors and scale for the same size.
   function base(size) {

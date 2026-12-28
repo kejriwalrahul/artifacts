@@ -29,10 +29,10 @@ Select **Render diagram** to apply changes.
 
 Both tabs use the available window width with small side margins. The diagram
 fills the preview and redraws when the window is resized or the device
-rotates, keeping the same part of the diagram in view. Diagrams grow
-taller when more nodes are stacked in a column, and keep a minimum width per
-column on narrow screens; scroll inside the preview to see the rest rather
-than shrinking the nodes and labels.
+rotates, keeping the same part of the diagram in view. The tallest stack sets
+the minimum diagram height at 144 pixels per node at 100% zoom. Diagrams also
+keep a minimum width per column on narrow screens; scroll inside the preview
+to see the rest rather than shrinking the nodes and labels.
 
 Pinch with two fingers inside the preview to zoom around your fingers, or use
 the **−** and **+** buttons. Select the percentage to reset zoom to 100%.
@@ -89,10 +89,11 @@ set. The demo uses `view.width`, `view.aspectRatio`, and those bounds
 to size the image and position native controls over the nodes.
 `view.flows` exposes each ribbon's original endpoints and magnitude, along
 with its path and stroke width in `view.viewBox` coordinates.
-To keep diagrams readable, pass `{ minRowHeight: 96, minColumnWidth: 160 }` as
+To keep diagrams readable, pass `{ minRowHeight: 144, minColumnWidth: 160, nodePadding: 56 }` as
 the second argument to `createSankeyDiagram()`, as the demo does. These set a
 minimum layout height per visible row in the most densely stacked column, and
-a minimum width per visible column.
+a minimum width per visible column. `nodePadding` sets the spacing between
+stacked nodes.
 Use `diagram.focus(nodeId)` to render a focused view independently of collapse state.
 Both `view()` and `focus()` accept an optional last argument, `{ width, height }`
 in CSS pixels, to lay the diagram out for a container of that size; the

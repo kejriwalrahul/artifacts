@@ -480,7 +480,8 @@ async function updatePreview({ readFile, openDiagram = false } = {}) {
       status.textContent = 'Rendering...';
     }
     const diagram = await createSankeyDiagram(source.value, {
-      minRowHeight: 96, minColumnWidth: 160, collapseThreshold: threshold, minFlowToExpand: minFlow,
+      minRowHeight: 144, minColumnWidth: 160, nodePadding: 56,
+      collapseThreshold: threshold, minFlowToExpand: minFlow,
     });
     if (id !== requestId) return;
 
