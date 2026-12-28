@@ -585,8 +585,16 @@ async function fetchSource(url) {
   return response.text();
 }
 
+function parseUrl(value) {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+}
+
 importUrl.addEventListener('click', () => {
-  const url = URL.parse(sourceUrl.value.trim());
+  const url = parseUrl(sourceUrl.value.trim());
   if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
     status.textContent = 'Enter a public HTTP or HTTPS URL without credentials.';
     sourceUrl.focus();
