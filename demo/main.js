@@ -23,6 +23,7 @@ const flowControls = document.querySelector('#flow-controls');
 const flowTooltip = document.querySelector('#flow-tooltip');
 const branchControls = document.querySelector('#branch-controls');
 const zoomControls = document.querySelector('#zoom-controls');
+const scaleLabel = document.querySelector('#scale-label');
 const zoomOut = document.querySelector('#zoom-out');
 const zoomReset = document.querySelector('#zoom-reset');
 const zoomIn = document.querySelector('#zoom-in');
@@ -33,11 +34,13 @@ let current;
 let pendingDiagram;
 let renderedDraft;
 let zoom = 1;
+let heightScale = 1;
 let pinch;
 let tooltipOwner;
 let suppressTouchActivation = false;
-const minZoom = 0.5;
-const maxZoom = 4;
+const minScale = 0.5;
+const maxScale = 4;
+const touchControls = window.matchMedia('(pointer: coarse)');
 const storagePrefix = 'artifacts:su-sankey:';
 // Drafts saved before the rename used this prefix; read them once as a fallback.
 const legacyStoragePrefix = 'artifacts:sankey-plus:';
@@ -131,14 +134,26 @@ function restoreDraft() {
   }
 }
 
-function updateZoom() {
+function controlScale() {
+  return touchControls.matches ? zoom : heightScale;
+}
+
+function updateScale() {
   hideFlowTooltip();
-  frame.style.width = `${current.width * zoom}px`;
-  const percent = Math.round(zoom * 100);
+  const width = current.width * zoom;
+  frame.style.width = `${width}px`;
+  frame.style.height = `${width / current.aspectRatio * (touchControls.matches ? 1 : heightScale)}px`;
+  const scale = controlScale();
+  const percent = Math.round(scale * 100);
+  const touch = touchControls.matches;
+  scaleLabel.textContent = touch ? 'Zoom' : 'Height scale';
+  zoomControls.setAttribute('aria-label', touch ? 'Diagram zoom' : 'Diagram height scale');
   zoomReset.textContent = `${percent}%`;
-  zoomReset.setAttribute('aria-label', `Reset zoom (currently ${percent}%)`);
-  zoomOut.disabled = zoom === minZoom;
-  zoomIn.disabled = zoom === maxZoom;
+  zoomReset.setAttribute('aria-label', `Reset ${touch ? 'zoom' : 'height scale'} (currently ${percent}%)`);
+  zoomOut.setAttribute('aria-label', touch ? 'Zoom out' : 'Decrease diagram height');
+  zoomIn.setAttribute('aria-label', touch ? 'Zoom in' : 'Increase diagram height');
+  zoomOut.disabled = scale === minScale;
+  zoomIn.disabled = scale === maxScale;
 }
 
 function zoomAnchor(x, y) {
@@ -146,22 +161,37 @@ function zoomAnchor(x, y) {
   return { x: (x - rect.left) / rect.width, y: (y - rect.top) / rect.height };
 }
 
-function zoomAt(scale, x, y, anchor = zoomAnchor(x, y)) {
-  zoom = Math.min(maxZoom, Math.max(minZoom, scale));
-  updateZoom();
+function updateScaleAt(x, y, anchor = zoomAnchor(x, y)) {
+  updateScale();
   const rect = frame.getBoundingClientRect();
   viewport.scrollBy(rect.left + rect.width * anchor.x - x, rect.top + rect.height * anchor.y - y);
   rememberScroll();
 }
 
-function zoomFromCenter(scale) {
+function updateScaleFromCenter() {
+  if (!current) return;
+  if (diagramPanel.hidden) {
+    updateScale();
+    return;
+  }
   const rect = viewport.getBoundingClientRect();
-  zoomAt(scale, rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2);
+  updateScaleAt(rect.left + viewport.clientWidth / 2, rect.top + viewport.clientHeight / 2);
 }
 
-zoomOut.addEventListener('click', () => zoomFromCenter(zoom - 0.25));
-zoomReset.addEventListener('click', () => zoomFromCenter(1));
-zoomIn.addEventListener('click', () => zoomFromCenter(zoom + 0.25));
+function clampScale(scale) {
+  return Math.min(maxScale, Math.max(minScale, scale));
+}
+
+function setControlScale(scale) {
+  if (touchControls.matches) zoom = clampScale(scale);
+  else heightScale = clampScale(scale);
+  updateScaleFromCenter();
+}
+
+zoomOut.addEventListener('click', () => setControlScale(controlScale() - 0.25));
+zoomReset.addEventListener('click', () => setControlScale(1));
+zoomIn.addEventListener('click', () => setControlScale(controlScale() + 0.25));
+touchControls.addEventListener('change', updateScaleFromCenter);
 
 function pinchTouches(event) {
   // Touches may start on different node buttons, so targetTouches is not enough.
@@ -193,7 +223,8 @@ viewport.addEventListener('touchmove', (event) => {
   const touches = pinchTouches(event);
   if (!pinch || touches.length !== 2) return;
   const { x, y, distance } = pinchGeometry(touches);
-  zoomAt(pinch.zoom * distance / pinch.distance, x, y, pinch.anchor);
+  zoom = clampScale(pinch.zoom * distance / pinch.distance);
+  updateScaleAt(x, y, pinch.anchor);
 }, { passive: false });
 
 viewport.addEventListener('touchend', (event) => {
@@ -283,14 +314,19 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   const size = measureViewport();
   const { svg, width, aspectRatio, controls, flows, viewBox } = focusId === undefined
     ? diagram.view(collapsed, size) : diagram.focus(focusId, size);
-  current = { diagram, collapsed, focusId, size, width };
+  const artwork = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  if (artwork.namespaceURI !== flowControls.namespaceURI || artwork.localName !== 'svg') {
+    throw new Error('Mermaid did not return valid SVG artwork.');
+  }
+  // Stretch the image and the hit targets against the same viewBox.
+  artwork.setAttribute('preserveAspectRatio', 'none');
+  current = { diagram, collapsed, focusId, size, width, aspectRatio };
   pinch = undefined;
-  const nextUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const nextUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(artwork)], { type: 'image/svg+xml' }));
   preview.src = nextUrl;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = nextUrl;
-  frame.style.aspectRatio = String(aspectRatio);
-  updateZoom();
+  updateScale();
   showFlowControls(flows, viewBox);
 
   function redraw(nextCollapsed, nextActive, nextFocus) {
@@ -444,6 +480,7 @@ function clearPreview() {
   updateSourceState();
   current = undefined;
   zoom = 1;
+  heightScale = 1;
   pinch = undefined;
   scrollAnchor = undefined;
   anchoredClient = undefined;

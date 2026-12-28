@@ -68,6 +68,7 @@ Review,Archived,11</textarea>
         </section>
         <section id="diagram-panel" role="tabpanel" aria-labelledby="diagram-tab" tabindex="0" hidden>
           <div id="zoom-controls" class="controls" role="group" aria-label="Diagram zoom" hidden>
+            <span id="scale-label" aria-hidden="true"></span>
             <button id="zoom-out" type="button" aria-label="Zoom out" aria-controls="diagram-viewport">−</button>
             <button id="zoom-reset" type="button" aria-label="Reset zoom" aria-controls="diagram-viewport">100%</button>
             <button id="zoom-in" type="button" aria-label="Zoom in" aria-controls="diagram-viewport">+</button>
@@ -75,7 +76,7 @@ Review,Archived,11</textarea>
           <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
             <div id="diagram">
               <img id="preview" alt="Rendered Sankey diagram">
-              <svg id="flow-controls" role="group" aria-label="Sankey flows"></svg>
+              <svg id="flow-controls" preserveAspectRatio="none" role="group" aria-label="Sankey flows"></svg>
               <div id="branch-controls" role="group" aria-label="Sankey nodes"></div>
             </div>
             <div id="flow-tooltip" aria-hidden="true" hidden></div>
@@ -90,7 +91,7 @@ Review,Archived,11</textarea>
       </form>
       <p><strong>Editor.</strong> Paste Mermaid Sankey code, open a local file, or import a public raw URL that allows cross-origin requests. An outlined circle means the source or settings haven&rsquo;t been rendered; a filled circle means they match the diagram.</p>
       <p><strong>Collapse settings.</strong> Set either limit to -1 to turn it off. Minimum flow is a percentage of total outgoing flow from all root nodes.</p>
-      <p><strong>Diagram.</strong> Hover over or tap a ribbon to see flow details. Select a branch to expand or collapse it. Press and hold a node (or press Shift+Enter) to focus its flow; select the &times; on the focused node to reset. Pinch or use the zoom buttons to zoom.</p>
+      <p><strong>Diagram.</strong> Hover over or tap a ribbon to see flow details. Select a branch to expand or collapse it. Press and hold a node (or press Shift+Enter) to focus its flow; select the &times; on the focused node to reset. On desktop, the scale buttons change only the height. On touch devices, use the zoom buttons or pinch to zoom. Select the percentage to reset.</p>
     </dialog>
     <script type="module" src="/demo/main.js"></script>
   </body>
