@@ -18,8 +18,8 @@ or **Clear** the draft. Select **Render diagram**, open a local `.mmd`,
 in the **Diagram** tab. Link imports need a public raw file URL that permits
 cross-origin requests. Local files are read in the browser, not uploaded.
 Switch tabs without losing your place in the diagram.
-An amber dot means the source or settings have not been rendered; green means
-they match the diagram. Select **i** in the header for help.
+An outlined circle means the source or settings have not been rendered; a
+filled circle means they match the diagram. Select **i** in the header for help.
 
 The header's theme toggle remembers your choice in this browser. Until you
 choose a theme, it follows your device's light or dark setting.
