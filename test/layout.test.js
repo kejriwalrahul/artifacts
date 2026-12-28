@@ -77,6 +77,16 @@ test('flow geometry identifies each ribbon and preserves its original magnitude 
   }
 });
 
+test('node totals count original links once and do not change with visibility', async () => {
+  const diagram = await createSankeyDiagram('sankey\nA,B,2\nA,B,3\nX,B,4\nB,C,1\nB,D,7');
+  for (const view of [diagram.view(), diagram.view(new Set(['B'])), diagram.focus('C')]) {
+    const { inflow, outflow } = view.controls.find(({ id }) => id === 'B');
+    assert.deepEqual({ inflow, outflow }, { inflow: 9, outflow: 8 });
+  }
+  const { inflow, outflow } = diagram.view().controls.find(({ id }) => id === 'C');
+  assert.deepEqual({ inflow, outflow }, { inflow: 1, outflow: 0 });
+});
+
 test('widely stacked rows have at least 36 SVG units between nodes', async () => {
   const rows = Array.from({ length: 12 }, (_, i) => `Root,Leaf ${i},1`);
   const diagram = await createSankeyDiagram(['sankey', ...rows].join('\n'), { minRowHeight: 96 });

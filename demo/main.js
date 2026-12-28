@@ -28,6 +28,7 @@ let current;
 let pendingDiagram;
 let zoom = 1;
 let pinch;
+let tooltipOwner;
 let suppressTouchActivation = false;
 const minZoom = 0.5;
 const maxZoom = 4;
@@ -166,6 +167,7 @@ viewport.addEventListener('click', (event) => {
 
 function hideFlowTooltip() {
   flowTooltip.hidden = true;
+  tooltipOwner = undefined;
 }
 
 function positionFlowTooltip(x, y) {
@@ -174,6 +176,38 @@ function positionFlowTooltip(x, y) {
   const top = y + offsetHeight + 20 <= window.innerHeight ? y + 12 : Math.max(8, y - offsetHeight - 12);
   flowTooltip.style.left = `${left}px`;
   flowTooltip.style.top = `${top}px`;
+}
+
+function attachTooltip(element, text, { showOnClick = false } = {}) {
+  function show(x, y) {
+    tooltipOwner = element;
+    flowTooltip.textContent = text;
+    flowTooltip.hidden = false;
+    positionFlowTooltip(x, y);
+  }
+  function hide() {
+    if (tooltipOwner === element) hideFlowTooltip();
+  }
+  element.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'touch') show(event.clientX, event.clientY);
+  });
+  element.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'touch' && tooltipOwner === element) positionFlowTooltip(event.clientX, event.clientY);
+  });
+  element.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'touch') hide();
+  });
+  if (showOnClick) element.addEventListener('click', (event) => show(event.clientX, event.clientY));
+  element.addEventListener('focus', () => {
+    if (!element.matches(':focus-visible')) return;
+    const rect = element.getBoundingClientRect();
+    const visible = viewport.getBoundingClientRect();
+    show(
+      (Math.max(visible.left, rect.left) + Math.min(visible.right, rect.right)) / 2,
+      (Math.max(visible.top, rect.top) + Math.min(visible.bottom, rect.bottom)) / 2,
+    );
+  });
+  element.addEventListener('blur', hide);
 }
 
 function showFlowControls(flows, viewBox) {
@@ -186,38 +220,13 @@ function showFlowControls(flows, viewBox) {
     ribbon.setAttribute('tabindex', '0');
     ribbon.setAttribute('role', 'img');
     ribbon.setAttribute('aria-label', `From: ${source}; To: ${target}; Flow: ${magnitude}`);
-    const text = `From: ${source}\nTo: ${target}\nFlow: ${magnitude}`;
-    function show(x, y) {
-      flowTooltip.textContent = text;
-      flowTooltip.hidden = false;
-      positionFlowTooltip(x, y);
-    }
-    ribbon.addEventListener('pointerenter', (event) => {
-      if (event.pointerType !== 'touch') show(event.clientX, event.clientY);
-    });
-    ribbon.addEventListener('pointermove', (event) => {
-      if (event.pointerType !== 'touch' && !flowTooltip.hidden) positionFlowTooltip(event.clientX, event.clientY);
-    });
-    ribbon.addEventListener('pointerleave', (event) => {
-      if (event.pointerType !== 'touch') hideFlowTooltip();
-    });
-    ribbon.addEventListener('click', (event) => show(event.clientX, event.clientY));
-    ribbon.addEventListener('focus', () => {
-      if (!ribbon.matches(':focus-visible')) return;
-      const rect = ribbon.getBoundingClientRect();
-      const visible = viewport.getBoundingClientRect();
-      show(
-        (Math.max(visible.left, rect.left) + Math.min(visible.right, rect.right)) / 2,
-        (Math.max(visible.top, rect.top) + Math.min(visible.bottom, rect.bottom)) / 2,
-      );
-    });
-    ribbon.addEventListener('blur', hideFlowTooltip);
+    attachTooltip(ribbon, `From: ${source}\nTo: ${target}\nFlow: ${magnitude}`, { showOnClick: true });
     return ribbon;
   }));
 }
 
 document.addEventListener('pointerdown', (event) => {
-  if (!flowControls.contains(event.target)) hideFlowTooltip();
+  if (!tooltipOwner?.contains(event.target)) hideFlowTooltip();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') hideFlowTooltip();
@@ -252,7 +261,7 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   }
 
   let focusTarget;
-  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, focusOnly, bounds }) => {
+  branchControls.replaceChildren(...controls.map(({ id, collapsed: isCollapsed, focusOnly, bounds, inflow, outflow }) => {
     const button = document.createElement('button');
     button.type = 'button';
     for (const [property, value] of Object.entries(bounds)) {
@@ -261,11 +270,15 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
     button.setAttribute('aria-controls', preview.id);
     button.dataset.nodeId = id;
     if (id === activeId) focusTarget = button;
+    const totals = `Total inflow: ${inflow}\nTotal outflow: ${outflow}`;
+    const action = id === focusId ? 'Reset focused view' : focusOnly ? 'Focus this flow' :
+      `${isCollapsed ? 'Expand' : 'Collapse'} branch · Hold or Shift+Enter to focus`;
+    button.setAttribute('aria-description', `${totals.replace('\n', '; ')}. ${action}`);
+    attachTooltip(button, `${id}\n${totals}\n${action}`);
 
     if (id === focusId) {
       button.setAttribute('aria-current', 'true');
       button.setAttribute('aria-label', 'Reset focused view');
-      button.title = 'Reset focused view';
       const icon = document.createElement('span');
       icon.className = 'focus-reset-icon';
       icon.setAttribute('aria-hidden', 'true');
@@ -278,7 +291,6 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
     if (!focusOnly) button.setAttribute('aria-expanded', String(!isCollapsed));
     const label = `${focusOnly ? 'Focus' : isCollapsed ? 'Expand' : 'Collapse'} ${id}`;
     button.setAttribute('aria-label', label);
-    button.title = `${label} · Hold or Shift+Enter to focus`;
     let press;
     button.addEventListener('pointerdown', (event) => {
       if (!event.isPrimary || event.button !== 0) return;

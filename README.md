@@ -41,6 +41,8 @@ when you render a new source.
 
 Hover over, tap, or tab to a flow ribbon to see its source, destination, and
 magnitude. Short ribbons still show the original endpoints.
+Hover over or tab to a node to see its name, total incoming and outgoing
+flow, and available action. Node totals include flows hidden by collapse or focus.
 
 Click a node with outgoing links (or focus it with Tab and press Enter or
 Space) to replace its outgoing links with short ribbons and hide downstream

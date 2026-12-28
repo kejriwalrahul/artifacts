@@ -175,7 +175,7 @@ function drawView(definition, options) {
   }
 }
 
-function formatView({ svg, width, height, layout, modelLinks }, controls) {
+function formatView({ svg, width, height, layout, modelLinks }, controls, totals) {
   const { x, y } = layout.bounds;
   const nodes = new Map(layout.nodes.map((node) => [node.id, node]));
   return {
@@ -192,6 +192,7 @@ function formatView({ svg, width, height, layout, modelLinks }, controls) {
       if (!node) throw new Error(`Mermaid did not render the node "${control.id}".`);
       return {
         ...control,
+        ...totals.get(control.id),
         bounds: {
           left: (node.x0 - x) / width,
           top: (node.y0 - y) / height,
@@ -230,6 +231,11 @@ export async function createSankeyDiagram(source, {
   const definition = getDefinition(source);
   await ready;
   const { parse } = await mermaid.prepare(definition);
+  const totals = new Map(parse.model.nodes.map(({ id }) => [id, { inflow: 0, outflow: 0 }]));
+  for (const { source, target, flow } of parse.model.links) {
+    totals.get(source).outflow += flow;
+    totals.get(target).inflow += flow;
+  }
   const visibility = createVisibility(parse.model, collapseThreshold, minFlowToExpand);
   const options = { minRowHeight, minColumnWidth };
   let cached;
@@ -267,7 +273,7 @@ export async function createSankeyDiagram(source, {
         drawView(definition, { ...options, visible, collapsed, full, size: requested });
       const branches = new Map(visible.controls.map((node) => [node.id, node]));
       return formatView(view, view.layout.nodes.map(({ id }) =>
-        branches.get(id) ?? { id, collapsed: false, focusOnly: true }));
+        branches.get(id) ?? { id, collapsed: false, focusOnly: true }), totals);
     },
     focus(id, size) {
       const { full, size: requested } = base(size);
@@ -275,7 +281,7 @@ export async function createSankeyDiagram(source, {
       const view = drawView(definition, { ...options, visible: focused, full, size: requested });
       return formatView(view, focused.model.nodes
         .filter((node) => !focused.stubs.has(node.id))
-        .map((node) => ({ id: node.id, collapsed: false, focusOnly: true })));
+        .map((node) => ({ id: node.id, collapsed: false, focusOnly: true })), totals);
     },
   };
 }
@@ -292,6 +298,6 @@ export async function createSankeyDiagram(source, {
  * @typedef {{ svg: string, width: number, aspectRatio: number, viewBox: string,
  *   flows: { source: string, target: string, magnitude: number, strokeWidth: number,
  *     path: { from: SankeyPoint, c1: SankeyPoint, c2: SankeyPoint, to: SankeyPoint } }[],
- *   controls: { id: string, collapsed: boolean, focusOnly?: boolean,
+ *   controls: { id: string, collapsed: boolean, focusOnly?: boolean, inflow: number, outflow: number,
  *     bounds: { left: number, top: number, width: number, height: number } }[] }} SankeyView
  */
