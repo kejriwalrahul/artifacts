@@ -26,24 +26,24 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0d1117;
-  --surface: #161b22;
-  --subtle: #0d1117;
-  --tabs: #101923;
-  --text: #f0f3f6;
-  --muted: #b7c2cf;
-  --border: #536173;
-  --accent: #91c7ff;
-  --focus: #79b8ff;
-  --header: #101e34;
-  --header-edge: #4493f8;
-  --badge: #293d5d;
-  --corner-bg: #f0f3f6;
-  --corner-fg: #0d1117;
-  --switch-off: #6e7781;
-  --switch-on: #4493f8;
-  --dirty: #ecb157;
-  --synced: #55c77a;
+  --page: #050806;
+  --surface: #0b100c;
+  --subtle: #080d09;
+  --tabs: #101810;
+  --text: #e8f5e9;
+  --muted: #a6bbaa;
+  --border: #344b38;
+  --accent: #9be9a8;
+  --focus: #39d353;
+  --header: #0a140c;
+  --header-edge: #2ea043;
+  --badge: #16251a;
+  --corner-bg: #111d14;
+  --corner-fg: #7ee787;
+  --switch-off: #46534a;
+  --switch-on: #238636;
+  --dirty: #f0b72f;
+  --synced: #3fb950;
 }
 
 body {
@@ -169,7 +169,7 @@ main {
 
 #theme-toggle[aria-checked="true"] .theme-track::before {
   content: "\263E";
-  color: #0550ae;
+  color: #238636;
   transform: translateX(1.5rem);
 }
 
@@ -413,9 +413,9 @@ textarea {
 
 button {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #0550ae;
+  border: 1px solid var(--focus);
   border-radius: 0.375rem;
-  background: #0969da;
+  background: var(--focus);
   color: #fff;
   font: inherit;
   cursor: pointer;
@@ -517,8 +517,8 @@ button.secondary:hover {
 }
 
 #flow-controls path:focus-visible {
-  stroke: rgb(9 105 218 / 35%);
-  outline: 2px solid #0969da;
+  stroke: color-mix(in srgb, var(--focus) 35%, transparent);
+  outline: 2px solid var(--focus);
 }
 
 #flow-tooltip {
@@ -527,8 +527,9 @@ button.secondary:hover {
   max-width: min(22rem, 85vw);
   padding: 0.5rem 0.75rem;
   border-radius: 0.375rem;
-  background: #1f2328;
-  color: #fff;
+  border: 1px solid var(--focus);
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.875rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
