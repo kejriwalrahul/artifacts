@@ -6,24 +6,155 @@
     <meta name="color-scheme" content="light dark">
     <title>Artifacts</title>
     <style>
+      :root {
+        color-scheme: light dark;
+        --background: #f5f4f0;
+        --surface: #fff;
+        --text: #202827;
+        --muted: #596966;
+        --border: #dce3df;
+        --accent: #176f5b;
+        --accent-soft: #e6f4ed;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       body {
-        max-width: 40rem;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+        margin: 0;
+        background: var(--background);
+        color: var(--text);
         font: 1rem/1.5 system-ui, sans-serif;
       }
 
-      li + li {
-        margin-top: 0.75rem;
+      main {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: clamp(2rem, 7vw, 5rem) 1.25rem;
+      }
+
+      header {
+        max-width: 38rem;
+        margin-bottom: 3rem;
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: clamp(2.5rem, 6vw, 4rem);
+        letter-spacing: -0.05em;
+        line-height: 1.05;
+      }
+
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.1rem;
+      }
+
+      header a {
+        color: var(--accent);
+        text-underline-offset: 0.2em;
+      }
+
+      .projects {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+        gap: 1.25rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .card {
+        display: flex;
+        height: 100%;
+        min-height: 17rem;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 1.5rem;
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        background: var(--surface);
+        color: inherit;
+        text-decoration: none;
+        transition: border-color 150ms ease, transform 150ms ease;
+      }
+
+      .card:hover {
+        border-color: var(--accent);
+        transform: translateY(-2px);
+      }
+
+      a:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+      }
+
+      .project-icon {
+        display: grid;
+        width: 3rem;
+        height: 3rem;
+        place-items: center;
+        border-radius: 0.75rem;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .card h2 {
+        margin: 1.5rem 0 0.4rem;
+        font-size: 1.35rem;
+        letter-spacing: -0.02em;
+      }
+
+      .card p {
+        margin: 0 0 1.5rem;
+        color: var(--muted);
+      }
+
+      .card-action {
+        margin-top: auto;
+        color: var(--accent);
+        font-weight: 650;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #111a18;
+          --surface: #1b2824;
+          --text: #edf5f0;
+          --muted: #b1c2b9;
+          --border: #344840;
+          --accent: #83d9b4;
+          --accent-soft: #254438;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .card {
+          transition: none;
+        }
       }
     </style>
   </head>
   <body>
     <main>
-      <h1>Artifacts</h1>
-      <p>Small, self-contained browser tools. Source code is on <a href="https://github.com/kejriwalrahul/artifacts">GitHub</a>.</p>
-      <ul>
-        <li><a href="su-sankey/"><strong>Su-Sankey</strong></a> &mdash; render and explore Mermaid Sankey diagrams with collapsible branches.</li>
+      <header>
+        <h1>Artifacts</h1>
+        <p>Small, self-contained browser tools. Explore the source code on <a href="https://github.com/kejriwalrahul/artifacts">GitHub</a>.</p>
+      </header>
+      <ul class="projects" aria-label="Projects">
+        <li>
+          <a class="card" href="su-sankey/">
+            <span class="project-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                <path d="M5 6v16M23 4v8M23 16v8M6 9c8 0 8-2 16-2M6 19c8 0 8 1 16 1" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <h2>Su-Sankey</h2>
+            <p>Render and explore Mermaid Sankey diagrams with collapsible branches.</p>
+            <span class="card-action">Open project <span aria-hidden="true">&rarr;</span></span>
+          </a>
+        </li>
       </ul>
     </main>
   </body>
