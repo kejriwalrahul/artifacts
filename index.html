@@ -3,32 +3,38 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Su-Sankey - Live Mermaid Renderer</title>
+    <title>Su-Sankey - Online Renderer</title>
   </head>
   <body>
     <header class="site-header">
-      <h1>Su-Sankey <span class="site-tagline">- Live Mermaid Renderer</span></h1>
-      <button id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" title="Toggle light or dark mode">
-        <span aria-hidden="true" id="theme-icon">&#9790;</span>
-      </button>
-      <a class="github-corner" href="https://github.com/kejriwalrahul/artifacts" target="_blank" rel="noopener noreferrer" aria-label="View source on GitHub (opens in a new tab)" title="View source on GitHub">
-        <svg viewBox="0 0 16 16" width="28" height="28" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
-        </svg>
-      </a>
-    </header>
-    <main>
+      <h1>Su-Sankey <span class="site-tagline">Online Renderer</span></h1>
       <div class="workspace-tabs" role="tablist" aria-label="Su-Sankey workspace">
         <button id="editor-tab" type="button" role="tab" aria-selected="true" aria-controls="editor-panel">Editor</button>
         <button id="diagram-tab" type="button" role="tab" aria-selected="false" aria-controls="diagram-panel" tabindex="-1">Diagram</button>
       </div>
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked="false" title="Toggle light or dark mode">
+          <span class="theme-track" aria-hidden="true"><span>&#9728;</span><span>&#9790;</span></span>
+        </button>
+        <button id="open-help" type="button" aria-label="Help" aria-haspopup="dialog" title="Help">i</button>
+        <a class="github-corner" href="https://github.com/kejriwalrahul/artifacts" target="_blank" rel="noopener noreferrer" aria-label="View source on GitHub (opens in a new tab)" title="View source on GitHub">
+        <svg viewBox="0 0 16 16" width="28" height="28" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/>
+        </svg>
+        </a>
+      </div>
+    </header>
+    <main>
       <div class="workspace-content">
         <p id="status" role="status"></p>
         <section id="editor-panel" role="tabpanel" aria-labelledby="editor-tab">
           <form id="editor">
             <div class="source-field">
               <div class="source-toolbar">
-                <label for="source">Mermaid source</label>
+                <div class="source-heading">
+                  <label for="source">Mermaid source</label>
+                  <span id="source-state" role="img" aria-label="Source not rendered" title="Source not rendered"></span>
+                </div>
                 <button id="clear-source" class="secondary" type="button" aria-label="Clear source">Clear</button>
               </div>
               <textarea id="source" rows="10" spellcheck="false" placeholder="Paste Mermaid Sankey code">sankey-beta
@@ -46,28 +52,24 @@ Review,Archived,11</textarea>
               <details id="link-import">
                 <summary>Import from link</summary>
                 <label for="source-url">Public source URL</label>
-                <input id="source-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/flow.mmd" aria-describedby="link-help">
-                <p id="link-help" class="field-help">Use a direct link to a raw Mermaid file.</p>
+                <input id="source-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/flow.mmd">
                 <button id="import-url" class="secondary" type="button">Import</button>
               </details>
               <details id="collapse-settings">
                 <summary>Collapse settings</summary>
                 <label for="collapse-threshold">Auto-collapse above (children)</label>
-                <input id="collapse-threshold" type="number" min="-1" max="9007199254740991" step="1" value="8" aria-describedby="collapse-help" required>
+                <input id="collapse-threshold" type="number" min="-1" max="9007199254740991" step="1" value="8" required>
                 <label for="min-flow-to-expand">Min flow to expand (%)</label>
-                <input id="min-flow-to-expand" type="number" min="-1" max="100" step="any" value="-1" aria-describedby="collapse-help" required>
-                <p id="collapse-help" class="field-help">Flow is a share of total root outflow. Use -1 to turn off either limit.</p>
+                <input id="min-flow-to-expand" type="number" min="-1" max="100" step="any" value="-1" required>
               </details>
             </div>
           </form>
         </section>
         <section id="diagram-panel" role="tabpanel" aria-labelledby="diagram-tab" tabindex="0" hidden>
-          <p id="preview-hint" hidden>Hover over or tap a ribbon for flow details. Click a branch to collapse or expand it. Press and hold any node (or press Shift+Enter) to focus its flow.</p>
           <div id="zoom-controls" class="controls" role="group" aria-label="Diagram zoom" hidden>
             <button id="zoom-out" type="button" aria-label="Zoom out" aria-controls="diagram-viewport">−</button>
             <button id="zoom-reset" type="button" aria-label="Reset zoom" aria-controls="diagram-viewport">100%</button>
             <button id="zoom-in" type="button" aria-label="Zoom in" aria-controls="diagram-viewport">+</button>
-            <span>Pinch inside the preview to zoom.</span>
           </div>
           <div id="diagram-viewport" role="region" aria-label="Diagram viewport" tabindex="0" hidden>
             <div id="diagram">
@@ -80,6 +82,15 @@ Review,Archived,11</textarea>
         </section>
       </div>
     </main>
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <form method="dialog" class="help-heading">
+        <h2 id="help-title">Using Su-Sankey</h2>
+        <button class="secondary" autofocus>Close</button>
+      </form>
+      <p><strong>Editor.</strong> Paste Mermaid Sankey code, open a local file, or import a public raw URL that allows cross-origin requests. An amber dot means the source or settings haven&rsquo;t been rendered; green means they match the diagram.</p>
+      <p><strong>Collapse settings.</strong> Set either limit to -1 to turn it off. Minimum flow is a percentage of total outgoing flow from all root nodes.</p>
+      <p><strong>Diagram.</strong> Hover over or tap a ribbon to see flow details. Select a branch to expand or collapse it. Press and hold a node (or press Shift+Enter) to focus its flow; select the &times; on the focused node to reset. Pinch or use the zoom buttons to zoom.</p>
+    </dialog>
     <script type="module" src="/demo/main.js"></script>
   </body>
 </html>

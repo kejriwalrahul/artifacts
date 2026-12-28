@@ -3,11 +3,11 @@ import './style.css';
 
 const editor = document.querySelector('#editor');
 const themeToggle = document.querySelector('#theme-toggle');
-const themeIcon = document.querySelector('#theme-icon');
 const tabs = [...document.querySelectorAll('.workspace-tabs [role="tab"]')];
 const [, diagramTab] = tabs;
 const diagramPanel = document.querySelector('#diagram-panel');
 const source = document.querySelector('#source');
+const sourceState = document.querySelector('#source-state');
 const clearSource = document.querySelector('#clear-source');
 const sourceUrl = document.querySelector('#source-url');
 const importUrl = document.querySelector('#import-url');
@@ -19,7 +19,6 @@ const status = document.querySelector('#status');
 const preview = document.querySelector('#preview');
 const viewport = document.querySelector('#diagram-viewport');
 const frame = document.querySelector('#diagram');
-const hint = document.querySelector('#preview-hint');
 const flowControls = document.querySelector('#flow-controls');
 const flowTooltip = document.querySelector('#flow-tooltip');
 const branchControls = document.querySelector('#branch-controls');
@@ -32,6 +31,7 @@ let previewUrl;
 let requestId = 0;
 let current;
 let pendingDiagram;
+let renderedDraft;
 let zoom = 1;
 let pinch;
 let tooltipOwner;
@@ -49,8 +49,7 @@ let chosenTheme;
 function applyTheme() {
   const dark = chosenTheme ? chosenTheme === 'dark' : systemTheme.matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  themeToggle.setAttribute('aria-pressed', String(dark));
-  themeIcon.textContent = dark ? '\u2600' : '\u263e';
+  themeToggle.setAttribute('aria-checked', String(dark));
 }
 
 try {
@@ -79,14 +78,25 @@ function validateMinFlow() {
 function measureViewport() {
   const style = getComputedStyle(viewport);
   const px = (value) => Number.parseFloat(value) || 0;
-  const maxHeight = px(style.maxHeight) || window.innerHeight * 0.7;
   return {
     width: Math.max(1, Math.floor(viewport.clientWidth - px(style.paddingLeft) - px(style.paddingRight))),
-    height: Math.max(1, Math.floor(maxHeight - px(style.paddingTop) - px(style.paddingBottom))),
+    height: Math.max(1, Math.floor(viewport.clientHeight - px(style.paddingTop) - px(style.paddingBottom))),
   };
 }
 
+function updateSourceState() {
+  const synced = renderedDraft !== undefined &&
+    source.value === renderedDraft.contents &&
+    collapseThreshold.valueAsNumber === renderedDraft.threshold &&
+    minFlowToExpand.valueAsNumber === renderedDraft.minFlow;
+  const label = synced ? 'Source and settings match the diagram' : 'Source or settings not rendered';
+  sourceState.toggleAttribute('data-synced', synced);
+  sourceState.setAttribute('aria-label', label);
+  sourceState.title = label;
+}
+
 function saveDraft() {
+  updateSourceState();
   try {
     localStorage.setItem(storagePrefix + sourceKey, source.value);
     for (const field of collapseSettings) {
@@ -286,8 +296,7 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
   function redraw(nextCollapsed, nextActive, nextFocus) {
     try {
       showView(diagram, nextCollapsed, nextActive, nextFocus);
-      status.textContent = nextFocus === undefined
-        ? 'Diagram rendered.' : `Focused on ${nextFocus}. Select the × below this node to reset. Short ribbons show omitted inflows and outflows.`;
+      status.textContent = '';
     } catch (error) {
       status.textContent = `Could not redraw diagram: ${error.message}`;
     }
@@ -369,7 +378,6 @@ function showView(diagram, collapsed, activeId, focusId, { keepScroll = false } 
     });
     return button;
   }));
-  hint.hidden = controls.length === 0;
   if (focusTarget) {
     focusTarget.focus({ preventScroll: true });
     if (!keepScroll) focusTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -432,6 +440,8 @@ function clearPreview() {
   hideFlowTooltip();
   flowControls.replaceChildren();
   pendingDiagram = undefined;
+  renderedDraft = undefined;
+  updateSourceState();
   current = undefined;
   zoom = 1;
   pinch = undefined;
@@ -441,7 +451,6 @@ function clearPreview() {
   viewport.hidden = true;
   zoomControls.hidden = true;
   viewport.classList.remove('is-focused');
-  hint.hidden = true;
   preview.removeAttribute('src');
   branchControls.replaceChildren();
   if (previewUrl) {
@@ -452,11 +461,12 @@ function clearPreview() {
 
 function showPendingDiagram() {
   if (diagramPanel.hidden || !pendingDiagram) return;
-  const diagram = pendingDiagram;
+  const { diagram, draft } = pendingDiagram;
   pendingDiagram = undefined;
   try {
     showView(diagram, diagram.initialCollapsed());
-    status.textContent = 'Diagram rendered.';
+    renderedDraft = draft;
+    updateSourceState();
   } catch (error) {
     clearPreview();
     status.textContent = `Could not preview diagram: ${error.message}`;
@@ -526,7 +536,7 @@ async function updatePreview({ readSource, loadingMessage, openDiagram = false }
     }
 
     clearPreview();
-    pendingDiagram = diagram;
+    pendingDiagram = { diagram, draft: { contents, threshold, minFlow } };
     status.textContent = '';
     if (openDiagram && diagramPanel.hidden) selectTab(diagramTab, { focus: true });
     else showPendingDiagram();
@@ -542,7 +552,7 @@ clearSource.addEventListener('click', () => {
   source.value = '';
   saveDraft();
   clearPreview();
-  status.textContent = 'Source cleared.';
+  status.textContent = '';
   source.focus();
 });
 collapseThreshold.addEventListener('input', saveDraft);
@@ -608,5 +618,10 @@ sourceUrl.addEventListener('keydown', (event) => {
   importUrl.click();
 });
 
+document.querySelector('#open-help').addEventListener('click', () => {
+  document.querySelector('#help-dialog').showModal();
+});
+
 restoreDraft();
+updateSourceState();
 if (source.value.trim()) updatePreview();

@@ -18,6 +18,8 @@ or **Clear** the draft. Select **Render diagram**, open a local `.mmd`,
 in the **Diagram** tab. Link imports need a public raw file URL that permits
 cross-origin requests. Local files are read in the browser, not uploaded.
 Switch tabs without losing your place in the diagram.
+An amber dot means the source or settings have not been rendered; green means
+they match the diagram. Select **i** in the header for help.
 
 The header's theme toggle remembers your choice in this browser. Until you
 choose a theme, it follows your device's light or dark setting.
@@ -31,7 +33,8 @@ check can collapse a branch; use **-1** to disable either check independently.
 The flow check is off by default and is skipped if total root outflow is zero.
 Select **Render diagram** to apply changes.
 
-Both tabs use the available window width with small side margins. The diagram
+Both tabs fill the remaining viewport, with scrolling inside the source,
+settings, and diagram instead of at page level. The diagram
 fills the preview and redraws when the window is resized or the device
 rotates, keeping the same part of the diagram in view. The tallest stack sets
 the minimum diagram height at 144 pixels per node at 100% zoom. Diagrams also
